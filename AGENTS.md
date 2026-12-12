@@ -27,6 +27,10 @@ Use JUnit 5 and Mockito for isolated logic, MockMvc for request validation and a
 
 ## Commands
 
+Use the default `dev` profile with the local launcher and Docker PostgreSQL on loopback port 5433. Run backend tests through the wrapper. Surefire selects `test` and excludes persistent database credentials. Every database integration test must provide a disposable PostgreSQL Testcontainer with `@ServiceConnection` for JDBC and Flyway.
+
+Use `prod` only for the direct Neon JDBC endpoint. Inject `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` through deployment secrets or the README's local Docker env-file command. Preserve TLS and JDBC channel binding. Never print or commit either private env file. Use only placeholders in the tracked examples. Obtain explicit approval before a production connection, profile startup or migration. Production startup runs Flyway before Hibernate validates the schema.
+
 From the root, use `docker compose up -d postgres`, `docker compose ps` and `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\backend\start-local.ps1` for local backend development. In backend, run `.\mvnw.cmd compile`, `.\mvnw.cmd test` and `.\mvnw.cmd clean verify`. Docker is required for integration tests.
 
 In frontend, use `npm.cmd ci` for a clean install, `npm.cmd run dev` for development, `npm.cmd test` for component tests and `npm.cmd run build` for the production bundle.

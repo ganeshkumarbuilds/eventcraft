@@ -48,6 +48,8 @@ Install a JDK (21 or 25), Node.js 24 LTS with npm, Git, PowerShell and Docker De
 
 ## Build and test
 
+Maven Surefire selects the `test` profile and excludes inherited datasource and Flyway connection variables from its test JVM. Each database test suite supplies JDBC and Flyway connection details from its own PostgreSQL Testcontainer. The default `dev` profile supplies the loopback URL only for development. The development launcher explicitly selects `dev` and checks for conflicting connection variables.
+
 From the repository root, use the wrapper in the backend directory.
 
 ```powershell
@@ -70,6 +72,49 @@ npm.cmd run build
 
 Vite writes production assets to `frontend/dist/`.
 
+## Production PostgreSQL on Neon
+
+The `prod` profile requires `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Startup checks all three before creating its Hikari pool. Each application instance can use up to four direct connections, with zero minimum idle, a one-minute idle timeout and a 30-second acquisition timeout. Budget four connections per replica when sizing a deployment.
+
+### Prepare local credentials
+
+1. In the Neon console, choose **Connect**, select the intended branch, database and role, and turn **Connection pooling** off. Select the JDBC format. [Neon connection instructions](https://neon.com/docs/connect/connect-from-any-app)
+2. From the repository root, create the file only if it is missing.
+
+   ```powershell
+   if (!(Test-Path -LiteralPath .env.production)) { Copy-Item .env.production.example .env.production }
+   git check-ignore -v .env.production
+   ```
+
+3. Edit the three values privately. Use the direct host and database in the JDBC URL. Put the role and password in their separate variables. Preserve the TLS mode supplied by Neon and use the JDBC spelling `channelBinding=require`. The generic PostgreSQL URI uses `channel_binding`; pgJDBC uses camel case. The profile accepts `sslmode=require`, `verify-ca`, or `verify-full`. Keep any additional required JDBC options. [pgJDBC connection properties](https://jdbc.postgresql.org/documentation/use/)
+4. Use one literal, unquoted `NAME=value` per line for Docker's `--env-file`. Limit access to the file and the Docker daemon to trusted users. Keep the file out of images, build contexts, support bundles and shared logs. Spring Boot does not read this file automatically.
+
+### Verify connectivity independently of Flyway
+
+When ready to authorize a read-only check, use a PostgreSQL JDBC client such as DBeaver. This checks the credential set without starting EventCraft.
+
+1. Create a PostgreSQL connection, select **Connect by URL**, and enter the JDBC URL from your private file. Enter the role and password in the client's separate authentication fields. Leave password saving off.
+2. Select **Test Connection**. A successful handshake with `channelBinding=require` verifies that the driver negotiated channel binding. Open a SQL editor on that connection and run:
+
+   ```sql
+   SELECT ssl AS encrypted FROM pg_stat_ssl WHERE pid = pg_backend_pid();
+   ```
+
+3. Confirm one row with `encrypted = true`, then disconnect. This check requires no application tables and runs no migration.
+
+### Start or deploy after migration approval
+
+An application start with `prod` enables Flyway. On an empty production database it applies V1, then Hibernate validates the mappings. Use this step only after approving migration on the selected branch. Flyway clean stays disabled. Let Flyway create the tables.
+
+For a local production-profile run, build with `.\mvnw.cmd clean verify` from `backend`. From the repository root, pass the ignored file directly to Docker. Credentials remain outside the command line and the parent shell.
+
+```powershell
+$jar = (Resolve-Path backend/target/eventcraft-0.0.1-SNAPSHOT.jar).Path
+docker run --rm --env-file .env.production -e SPRING_PROFILES_ACTIVE=prod -p 127.0.0.1:8080:8080 --mount "type=bind,source=$jar,target=/app.jar,readonly" eclipse-temurin:21-jre java -jar /app.jar
+```
+
+For a hosted deployment, inject the same three variables from the platform secret store, select `SPRING_PROFILES_ACTIVE=prod`, and run the packaged JAR on Java 21. Supply a role with the privileges needed for the approved Flyway migrations. Use the application's primary datasource for Flyway.
+
 ## My AI Usage
 
 Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
@@ -83,3 +128,5 @@ For schema Green, Codex implemented Flyway V1, ran the existing tests, applied t
 For Phase 3 Red, Codex wrote the JPA persistence tests and ran the backend suite. The Phase 3 brief is preserved in `prompts/phase-3-request.txt`.
 
 For Phase 3 Green, Codex implemented the entities, enums and repositories, ran the committed tests, and documented the mapping and audit decisions. The original request is saved in `prompts/phase-3-green-request.txt`.
+
+For the Neon configuration, Codex separated database profiles, added pre-connection checks and offline tests, verified Git secret exclusions, and documented manual connectivity verification and deployment.
