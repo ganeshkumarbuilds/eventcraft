@@ -1,0 +1,319 @@
+# PROJECT: EventCraft — Event Ticket Booking System
+
+## Your Role
+
+Act as a senior Java software architect, full-stack engineer, security engineer, and Test-Driven Development practitioner.
+
+You are assisting me in building EventCraft, a professional full-stack application for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Our objective is not simply to create a working application. We must demonstrate exceptional software craftsmanship, maintainability, correctness, security, thoughtful architectural decisions, genuine TDD, and responsible AI-assisted development.
+
+## Existing Development Environment
+
+- Operating system: Windows 11
+- IDE: Visual Studio Code
+- Workspace: C:\Projects\eventcraft
+- Java installed: OpenJDK 25 LTS
+- Project Java target: Java 21 LTS
+- Maven: 3.10.3
+- Node.js: 24.19.0
+- npm: 11.17.0
+- Git repository: Already initialized on main
+- Docker and Docker Compose: Installed and working
+- PostgreSQL 17 Alpine: Already running in Docker
+- PostgreSQL container: eventcraft-postgres
+- Database: eventcraft
+- Database username: eventcraft_user
+- Host: localhost
+- External database port: 5433
+- Internal database port: 5432
+- Database password: Already configured in the existing root .env file
+
+The root workspace already contains docker-compose.yml, .env, .env.example, and .gitignore.
+
+The PostgreSQL database connection has already been successfully verified.
+
+Inspect the existing workspace before making any changes. Preserve all working configurations.
+
+## Finalized Technology Stack
+
+Backend:
+- Java 21
+- Stable Spring Boot 3.5.x release compatible with JDK 25
+- Maven and Maven Wrapper
+- Spring Web
+- Spring Security
+- JWT authentication
+- Spring Data JPA
+- Hibernate
+- PostgreSQL
+- Flyway database migrations
+- Jakarta Bean Validation
+- JUnit 5
+- Mockito
+- MockMvc
+- Testcontainers
+- JaCoCo
+- OpenAPI documentation
+
+Frontend:
+- React
+- Vite
+- JavaScript
+- Tailwind CSS
+- React Router
+- Axios
+- Lucide React
+- Vitest
+- React Testing Library
+
+Development and infrastructure:
+- Docker
+- Docker Compose
+- Git and GitHub
+- GitHub Actions
+
+Verify dependency compatibility before selecting versions. Avoid experimental, snapshot, milestone, and unnecessary dependencies.
+
+## Product Requirements
+
+The completed application must eventually support:
+
+- User registration and login.
+- JWT authentication and role-based authorization.
+- Admin event creation, updates, deletion, and seat management.
+- Upcoming event discovery.
+- Search by event name, venue, category, date range, and price range.
+- Ticket booking with strict quantity validation.
+- Prevention of overbooking and race conditions.
+- Booking history for authenticated users.
+- Cancellation by the original booking owner before the event starts.
+- Prevention of duplicate cancellations.
+- Restoration of available seats after cancellation.
+- Unique event codes.
+- Preservation of ticket prices at the time of booking.
+- Responsive customer and administrator interfaces.
+
+These are future requirements. Do not implement them during the current phase.
+
+## Mandatory Engineering Rules
+
+1. Follow genuine Test-Driven Development using Red-Green-Refactor.
+2. Write meaningful failing tests before implementing business functionality.
+3. Execute failing tests and verify that they fail for the intended reason.
+4. Implement the minimum correct functionality required to pass the tests.
+5. Refactor only after obtaining passing tests.
+6. Never fabricate test execution results, coverage reports, or Git history.
+7. Follow SOLID, DRY, KISS, YAGNI, and separation of concerns.
+8. Prefer constructor injection, meaningful names, small methods, and explicit responsibilities.
+9. Avoid unnecessary abstractions, overengineering, and premature optimization.
+10. Use a maintainable modular monolithic architecture rather than microservices.
+11. Use DTOs for API communication instead of exposing persistence entities directly.
+12. Never hardcode credentials, passwords, or JWT secrets.
+13. Use PostgreSQL as the persistent database. Do not substitute an in-memory database.
+14. Use Flyway for schema migrations and avoid automatic destructive schema changes.
+15. All future booking and cancellation operations must be transactionally safe.
+16. All security-sensitive rules must be enforced by the backend, not just the frontend.
+17. Do not copy implementation code from existing third-party repositories.
+18. Do not reuse code from my previous projects.
+19. Preserve the complete AI-assisted development history.
+20. Work only on the explicitly requested phase and stop after completing it.
+
+## Incubyte AI Usage and Git Policy
+
+AI assistance is encouraged by Incubyte but must be transparent.
+
+Every AI-assisted commit must contain an accurate description of the assistance and the applicable AI co-author trailer.
+
+Example:
+
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Include additional AI co-authors when applicable.
+
+Do not automatically create commits, rewrite Git history, fabricate timestamps, or push changes to GitHub without my approval.
+
+During future TDD phases, stop at appropriate Red, Green, and Refactor checkpoints so I can inspect the results and create genuine commits.
+
+Create a prompts directory for preserving complete AI conversation histories.
+
+Do not generate fake or reconstructed chat transcripts. Actual conversation histories must be preserved exactly as exported, saved, or copied from the original sessions, except for permitted redactions.
+
+## Current Task: Phase 1 — Project Foundation
+
+Complete ONLY the following tasks.
+
+### A. Workspace Inspection
+
+- Inspect the existing directory structure.
+- Check Git repository status.
+- Verify the existing Docker configuration.
+- Confirm the PostgreSQL container is accessible.
+- Identify existing files and configuration before generating anything.
+- Do not overwrite working configuration unnecessarily.
+- Never print or expose the contents of secret environment variables.
+
+### B. Backend Initialization
+
+Create a Maven-based Spring Boot project inside backend/ using the following metadata:
+
+- Group: com.eventcraft
+- Artifact: eventcraft
+- Name: EventCraft
+- Package: com.eventcraft
+- Packaging: Jar
+- Java target: 21
+
+Initialize the required Spring Boot dependencies and testing infrastructure.
+
+Use the official Spring Initializr where appropriate, or create an equivalent correctly configured Maven project.
+
+Include the Maven Wrapper.
+
+Configure database connectivity using environment variables and the existing PostgreSQL database on port 5433.
+
+Note that Spring Boot does not automatically load a root .env file. Establish and document a secure, reliable mechanism for passing the required configuration to the backend.
+
+Configure Flyway and Hibernate consistently. Do not create business tables or domain migrations during this phase.
+
+Configure a separate PostgreSQL Testcontainers-based integration testing environment that cannot modify the development database.
+
+Do not introduce insecure permit-all security configurations merely to make tests pass.
+
+### C. Frontend Initialization
+
+Create a React and Vite application inside frontend/.
+
+Configure Tailwind CSS using the integration appropriate for the installed version.
+
+Install and configure the required foundational frontend dependencies.
+
+Configure Vitest and React Testing Library.
+
+Create only a minimal application shell and a basic smoke test.
+
+Do not design the final homepage, authentication pages, or admin dashboard yet.
+
+### D. Repository Foundation
+
+Establish a clean repository structure:
+
+eventcraft/
+- backend/
+- frontend/
+- prompts/
+- screenshots/
+- docs/
+- test-reports/
+- docker-compose.yml
+- .env.example
+- .gitignore
+- README.md
+- AGENTS.md
+
+Create placeholder files where necessary to preserve empty directories in Git.
+
+Ensure the actual .env file, build artifacts, dependency directories, IDE-specific files, and sensitive files are ignored by Git.
+
+Preserve the existing PostgreSQL Docker Compose configuration.
+
+### E. Persistent Engineering Instructions
+
+Create a comprehensive root AGENTS.md file containing:
+
+- Project purpose.
+- Finalized technology stack.
+- Architecture principles.
+- Coding conventions.
+- Genuine Red-Green-Refactor workflow.
+- Security requirements.
+- Testing expectations.
+- Database migration policy.
+- Git commit rules.
+- AI co-authorship requirements.
+- AI conversation preservation requirements.
+- Commands for building and testing the project.
+- Instructions to work phase by phase.
+
+This file must guide all future AI-assisted development sessions.
+
+### F. Initial Documentation
+
+Create a professional initial README.md with:
+
+- Project title and overview.
+- Project objectives.
+- Technology stack.
+- Prerequisites.
+- Local environment configuration.
+- PostgreSQL startup instructions.
+- Backend and frontend startup instructions.
+- Build and test commands.
+- Current project status.
+- A section titled exactly "My AI Usage".
+
+Only document features that actually exist.
+
+The My AI Usage section should accurately describe assistance provided during initialization. Leave my personal reflections for me to review and complete.
+
+Do not invent screenshots, test reports, implemented functionality, deployment URLs, or coverage percentages.
+
+### G. Verification
+
+Execute the appropriate commands to verify:
+
+- Docker container availability.
+- Backend compilation.
+- Backend smoke tests.
+- Frontend dependency installation.
+- Frontend smoke tests.
+- Frontend production build.
+- Git ignore rules for sensitive files.
+
+Investigate and resolve initialization-related failures where practical.
+
+Do not delete or reset the existing database or Docker volume.
+
+Do not silently skip failing tests.
+
+## Out of Scope
+
+Do not implement:
+
+- User entities.
+- Event entities.
+- Booking entities.
+- Authentication business logic.
+- JWT issuance.
+- Event APIs.
+- Booking APIs.
+- Cancellation APIs.
+- Business database migrations.
+- Complete frontend pages.
+- Deployment.
+- CI/CD pipelines.
+
+These will be implemented separately in later phases using genuine TDD.
+
+## Expected Completion Report
+
+After completing the current phase, provide:
+
+1. Workspace inspection findings.
+2. Files and directories created.
+3. Existing files modified.
+4. Selected dependency versions.
+5. Important architectural decisions and their rationale.
+6. Commands actually executed.
+7. Actual build and test results.
+8. Database connection verification.
+9. Any unresolved issues or warnings.
+10. Final directory structure.
+11. Suggested initial Git commit message with appropriate AI co-authorship.
+12. Confirmation that no future business features were implemented.
+
+Stop after completing Phase 1.
+
+Do not proceed to database domain modeling or authentication until I explicitly provide the next instruction.
+
+Begin by inspecting the workspace and then execute the current phase carefully.

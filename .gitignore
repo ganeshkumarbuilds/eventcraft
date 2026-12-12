@@ -1,0 +1,33 @@
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Java and Maven
+target/
+*.class
+*.log
+
+# Node.js
+node_modules/
+dist/
+coverage/
+
+# IDE configurations
+.vscode/
+.idea/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+
+# Local credentials and key stores
+*.pem
+*.key
+*.p12
+*.jks
