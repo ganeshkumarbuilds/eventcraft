@@ -1,0 +1,435 @@
+# EVENTCRAFT — PHASE 3: JAVA DOMAIN MODEL AND PERSISTENCE LAYER
+
+## Your Role
+
+Act as a senior Java software engineer, Spring Boot architect, Hibernate and PostgreSQL specialist, and disciplined Test-Driven Development practitioner.
+
+Continue building EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Prioritize correctness, clean code, maintainability, security, pragmatic architecture, genuine TDD, and transparent AI-assisted development.
+
+Read and follow the root AGENTS.md instructions.
+
+## 1. Current Project Status
+
+The following phases have been successfully completed:
+
+- Project foundation.
+- Spring Boot and React initialization.
+- PostgreSQL Docker configuration.
+- Isolated PostgreSQL Testcontainers infrastructure.
+- Database schema RED checkpoint.
+- Database schema GREEN checkpoint.
+- Flyway V1 migration.
+
+Actual verified results from the previous phase:
+
+- 24 PostgreSQL schema tests passed.
+- 1 application smoke test passed.
+- 25 backend tests passed in total.
+- Zero failures, errors or skipped tests.
+- Full Maven clean verify succeeded.
+- Flyway V1 successfully applied to the development database.
+- All 15 named database constraints and eight indexes were verified.
+- The original development database volume was preserved.
+- No Java domain entities, repositories, services or business APIs exist yet.
+
+The existing SQL migration is located at:
+
+backend/src/main/resources/db/migration/V1__create_core_schema.sql
+
+The existing architecture document is:
+
+docs/core-schema.md
+
+Inspect the actual repository and verify these findings before making changes.
+
+## 2. Current Objective
+
+Establish a clean Java domain model and Spring Data JPA persistence layer that maps correctly to the existing PostgreSQL schema.
+
+The eventual implementation must include:
+
+- User entity.
+- Event entity.
+- Booking entity.
+- Role enum.
+- BookingStatus enum.
+- UserRepository.
+- EventRepository.
+- BookingRepository.
+
+This phase must not implement authentication, JWT issuance, REST controllers, booking services, cancellation services or frontend functionality.
+
+## 3. Repository Inspection
+
+Before changing anything:
+
+- Read AGENTS.md.
+- Read README.md.
+- Read docs/core-schema.md.
+- Read the complete Flyway V1 migration.
+- Inspect CoreSchemaTest.java.
+- Inspect EventCraftApplicationTest.java.
+- Inspect pom.xml and application.properties.
+- Inspect Git status and recent commit history.
+- Verify that the previous database GREEN checkpoint has been committed.
+- Identify existing testing infrastructure that can be reused.
+
+If the previous GREEN commit is missing, report the issue and stop.
+
+Preserve all existing working infrastructure.
+
+## 4. Genuine TDD Workflow
+
+Complete only the RED checkpoint in this session.
+
+Write meaningful persistence and mapping tests before implementing the complete domain model.
+
+Prefer executable tests that fail because the required persistence behavior is absent.
+
+If minimal compilable interfaces or entity scaffolding are necessary, introduce only legitimate structural declarations needed to express the tests. Do not create deliberately broken implementations, artificial exceptions, fake return values or intentionally defective mappings simply to manufacture RED results.
+
+If a test initially fails to compile because the required domain type does not exist, report that honestly. Where practical, establish a meaningful executable RED checkpoint without implementing the behavior being tested.
+
+Do not weaken, delete, disable or skip existing tests.
+
+Execute the new tests and explain the actual failure reasons.
+
+Verify that the existing 25 backend tests remain passing wherever the current structural state permits.
+
+Stop after RED.
+
+Do not continue to GREEN until I explicitly approve it.
+
+## 5. Approved Domain Model
+
+The existing Flyway migration is the authoritative persistence contract.
+
+Do not modify the already-applied V1 migration.
+
+### User Entity
+
+Map the User entity to the users table.
+
+Required fields:
+
+- Long id
+- String name
+- String email
+- String passwordHash
+- Role role
+- Instant createdAt
+- Instant updatedAt
+
+Requirements:
+
+- Map the generated identity primary key correctly.
+- Persist the role using its string representation.
+- Respect the database's email uniqueness and canonical normalization contract.
+- Never store plaintext passwords.
+- Avoid exposing passwordHash through toString, logging or future API serialization.
+- Do not introduce authentication business logic in the entity.
+- Use controlled domain methods or constructors where appropriate.
+- Establish a consistent audit timestamp strategy.
+
+Role enum:
+
+- USER
+- ADMIN
+
+Do not create an administrator account or seed credentials during this phase.
+
+### Event Entity
+
+Map the Event entity to the events table.
+
+Required fields:
+
+- Long id
+- String eventCode
+- String name
+- String venue
+- String category
+- Instant dateTime
+- BigDecimal ticketPrice
+- Integer seatsAvailable
+- Instant createdAt
+- Instant updatedAt
+
+Requirements:
+
+- Use exact decimal monetary values.
+- Match PostgreSQL NUMERIC(19,2).
+- Preserve timezone-safe event timestamps.
+- Respect event-code normalization and uniqueness.
+- Keep categories flexible.
+- Match the database's integer seat availability field.
+- Do not introduce booking or cancellation algorithms during this phase.
+
+### Booking Entity
+
+Map the Booking entity to the bookings table.
+
+Required fields:
+
+- Long id
+- User user
+- Event event
+- Integer tickets
+- BigDecimal totalPrice
+- Instant bookedAt
+- BookingStatus status
+
+Requirements:
+
+- Required many-to-one association with User.
+- Required many-to-one association with Event.
+- Prefer lazy loading.
+- Avoid unnecessary bidirectional collections.
+- Preserve the independently captured booking total.
+- Do not calculate an existing booking's total dynamically from the event's current price.
+- Do not enable cascading deletion of booking history.
+- Persist status using its string representation.
+
+BookingStatus enum:
+
+- CONFIRMED
+- CANCELLED
+
+Do not implement cancellation behavior yet.
+
+## 6. JPA Engineering Guidelines
+
+During the future GREEN checkpoint:
+
+- Use Jakarta Persistence annotations.
+- Map table and column names explicitly where needed.
+- Match the actual Flyway schema.
+- Prefer field access consistently unless another approach is justified.
+- Provide the JPA-required no-argument constructors with appropriate visibility.
+- Use explicit, readable constructors and domain methods.
+- Avoid unnecessary public setters.
+- Avoid Lombok Data on persistence entities.
+- Avoid recursive or sensitive toString implementations.
+- Use a consistent identity and equality strategy.
+- Avoid unsafe cascading operations.
+- Do not introduce a generic BaseEntity merely to remove a few duplicate fields.
+- Do not introduce unnecessary mapper frameworks or abstractions.
+- Keep Hibernate ddl-auto=validate.
+- Keep Flyway as the authoritative schema manager.
+
+Ensure that database-generated defaults and Java-side initialization work consistently.
+
+Remember that the existing schema requires future writers to maintain updated_at.
+
+Choose a simple, testable audit timestamp approach and document it.
+
+## 7. Spring Data JPA Repository Design
+
+The eventual implementation should provide appropriately named repositories.
+
+### UserRepository
+
+Support:
+
+- Standard JpaRepository persistence operations.
+- Lookup by canonical email for future authentication.
+
+Use Optional where appropriate.
+
+Avoid adding methods that duplicate JpaRepository functionality.
+
+### EventRepository
+
+Support:
+
+- Standard JpaRepository persistence operations.
+- Lookup by canonical event code when justified by the tests.
+
+Do not implement all future search filters, complex dynamic queries or booking locks during this phase.
+
+### BookingRepository
+
+Support:
+
+- Standard JpaRepository persistence operations.
+- Retrieval of bookings belonging to a specific user, where covered by the current tests.
+
+Ensure that user-specific retrieval does not return another user's bookings.
+
+Do not implement future cancellation locking or booking transactions yet.
+
+Add only methods justified by the persistence requirements.
+
+## 8. Required Persistence Tests
+
+Use the existing isolated PostgreSQL Testcontainers infrastructure.
+
+Prefer meaningful JPA integration tests over tests that merely check getters, setters or annotations.
+
+### User Persistence
+
+Cover:
+
+- Saving and retrieving a user.
+- Generated primary key assignment.
+- Correct email persistence and lookup.
+- Password hash persistence without exposing it.
+- Correct USER role persistence.
+- Correct ADMIN role persistence.
+- Audit timestamp persistence.
+
+### Event Persistence
+
+Cover:
+
+- Saving and retrieving an event.
+- Generated primary key assignment.
+- Lookup by canonical event code.
+- Exact BigDecimal ticket price persistence.
+- Instant round-trip persistence.
+- Correct available-seat persistence.
+- Event category persistence.
+
+### Booking Persistence
+
+Cover:
+
+- Saving and retrieving a booking.
+- Correct association with the original user.
+- Correct association with the original event.
+- Correct ticket quantity persistence.
+- Exact historical total price persistence.
+- CONFIRMED status persistence.
+- CANCELLED status persistence.
+- User-specific booking retrieval.
+- Preservation of stored totals after an event price changes.
+
+### Mapping and Integrity
+
+Where practical, verify:
+
+- Hibernate mappings are compatible with the existing Flyway schema.
+- Required relationships remain valid.
+- Booking records are not silently deleted through JPA cascade operations.
+- Existing PostgreSQL constraints remain effective through JPA.
+
+Do not duplicate all 24 schema tests without a meaningful reason. Focus on behavior specific to JPA mapping and persistence.
+
+Use flush and clear where appropriate so tests verify actual database persistence rather than merely returning objects from Hibernate's first-level cache.
+
+Account for PostgreSQL timestamp precision and BigDecimal scale when writing meaningful assertions.
+
+Tests must be deterministic, independently executable and isolated from the development database.
+
+## 9. Future Transaction Strategy
+
+The previously approved booking strategy uses pessimistic locking of the event row.
+
+Do not implement booking or cancellation transaction logic during this phase.
+
+Ensure the domain design does not prevent future implementation of:
+
+- Concurrent booking protection.
+- Event availability rechecking.
+- Atomic seat decrement and booking creation.
+- Atomic cancellation and seat restoration.
+- Booking ownership validation.
+- Historical price preservation.
+
+Do not claim these behaviors are already supported merely because the database schema or domain entities exist.
+
+## 10. Database Safety
+
+- Never run destructive integration tests against the development database.
+- Never modify the already-applied V1 migration.
+- Do not reset or delete the existing Docker volume.
+- Do not use Hibernate create, create-drop or update.
+- Do not execute Flyway clean.
+- Do not expose credentials.
+- Use the isolated PostgreSQL Testcontainers environment.
+
+If a genuine schema defect is discovered, document it and request approval for a new versioned migration rather than changing V1.
+
+## 11. Security Requirements
+
+- Follow existing AGENTS.md instructions.
+- Do not weaken Spring Security configuration.
+- Do not introduce permit-all security shortcuts.
+- Do not hardcode JWT secrets or passwords.
+- Do not create insecure default administrator credentials.
+- Do not implement registration or login prematurely.
+- Do not expose persistence entities directly through future REST responses.
+
+## 12. Git and AI Transparency
+
+Do not automatically commit, push, amend or rewrite Git history.
+
+Preserve genuine RED and GREEN checkpoints.
+
+Accurately document the AI assistance used during this phase.
+
+For the suggested commit message, include applicable AI co-author trailers:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Preserve the original AI conversation history according to Incubyte's requirements.
+
+A saved request alone is not sufficient to satisfy the complete conversation history requirement.
+
+Do not fabricate conversation transcripts or test results.
+
+## 13. Out of Scope
+
+Do not implement:
+
+- Registration.
+- Login.
+- Password hashing services.
+- JWT generation or validation.
+- Security filters.
+- Admin provisioning.
+- REST controllers.
+- Business services.
+- Event CRUD APIs.
+- Event search APIs.
+- Ticket booking logic.
+- Cancellation logic.
+- Frontend pages.
+- Payments.
+- Notifications.
+- CI/CD.
+- Deployment.
+
+Avoid unnecessary dependencies.
+
+## 14. Required RED Checkpoint Report
+
+After completing the RED checkpoint, report:
+
+1. Repository inspection findings.
+2. Confirmation that the previous GREEN commit exists.
+3. Proposed Java package structure.
+4. Domain fields and their database mappings.
+5. Entity relationship strategy.
+6. Repository method design.
+7. Audit timestamp strategy.
+8. New persistence tests created.
+9. Commands actually executed.
+10. Actual test execution or compilation results.
+11. Exact causes of the RED results.
+12. Existing schema and smoke test status.
+13. Files created or modified.
+14. Any unresolved decisions or blockers.
+15. Suggested RED Git commit message with appropriate AI co-authorship.
+
+Do not invent test results.
+
+Do not proceed to GREEN.
+
+Stop after completing the genuine RED checkpoint and wait for explicit approval.
+
+Begin with repository inspection.

@@ -8,6 +8,8 @@ Phase 1 provides a Spring Boot application, a PostgreSQL integration smoke test,
 
 Phase 2 has reached the database schema Green checkpoint. Flyway V1 creates users, events and bookings. All 24 PostgreSQL contract tests and the application smoke test passed in both the focused run and the full Maven verification. See the [core schema](docs/core-schema.md).
 
+Phase 3 is at persistence Red. The new JPA integration tests specify repository round trips for users, events and bookings against V1 in a disposable PostgreSQL database. They require application entity mappings and repositories in the next checkpoint.
+
 ## Technology
 
 The Java 21 backend uses Maven, Spring MVC, Spring Security with OAuth2 resource server and JWT libraries, Spring Data JPA, Hibernate, Jakarta Validation, Flyway, PostgreSQL and springdoc OpenAPI. JUnit Jupiter, Mockito, MockMvc, Testcontainers and JaCoCo support backend testing.
@@ -77,3 +79,5 @@ Personal reflections are reserved for the project author.
 For Phase 2 Red, Codex drafted the schema proposal, wrote and ran the PostgreSQL contract tests, and checked the existing smoke test. The original request is preserved in `prompts/phase-2-request.txt`.
 
 For schema Green, Codex implemented Flyway V1, ran the existing tests, applied the migration through the local launcher and verified the development schema and volume. The original request is saved in `prompts/phase-2-green-request.txt`. A full conversation export remains outstanding.
+
+For Phase 3 Red, Codex wrote the JPA persistence tests and ran the backend suite. The Phase 3 brief is preserved in `prompts/phase-3-request.txt`.
