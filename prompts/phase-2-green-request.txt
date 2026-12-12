@@ -1,0 +1,358 @@
+# EVENTCRAFT — PHASE 2: GREEN CHECKPOINT
+
+## Your Role
+
+Act as a senior Java software engineer, PostgreSQL database architect, Spring Boot specialist, and disciplined Test-Driven Development practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Read and strictly follow the root AGENTS.md instructions.
+
+## Current Project Status
+
+Phase 1 is complete.
+
+The Phase 2 RED checkpoint has been reviewed and approved.
+
+Actual RED verification results:
+
+- 24 new PostgreSQL schema tests executed.
+- 0 new schema tests passed.
+- 5 assertion failures.
+- 19 errors.
+- 0 skipped tests.
+- Existing application smoke test passed.
+- Maven exited with code 1.
+- The failures were caused by the absence of the required database schema.
+- No domain entities, repositories, migrations, business services or APIs have been implemented.
+
+The development PostgreSQL database remains intact.
+
+The RED tests are located in CoreSchemaTest.java.
+
+The proposed architecture is documented in docs/core-schema.md.
+
+## Current Objective
+
+Implement the minimum correct PostgreSQL database schema required to turn the existing 24 RED schema tests GREEN.
+
+This is the database schema GREEN checkpoint only.
+
+Do not implement future business features or proceed to Java entity and repository implementation during this checkpoint. Those will receive their own test-first development cycle.
+
+## 1. Repository Inspection
+
+Before modifying files:
+
+- Read AGENTS.md.
+- Read README.md.
+- Read docs/core-schema.md.
+- Read CoreSchemaTest.java in its entirety.
+- Inspect EventCraftApplicationTest.java.
+- Inspect pom.xml and application.properties.
+- Inspect the current Flyway configuration.
+- Check Git status and recent commit history.
+- Verify that the genuine RED checkpoint has been committed.
+
+If the RED commit is missing, report it and stop before implementing GREEN.
+
+Preserve all existing working configuration.
+
+## 2. Approved Architecture
+
+Use the following approved design:
+
+- PostgreSQL 17.
+- Flyway-managed schema.
+- BIGINT identity primary keys.
+- NUMERIC(19,2) monetary values.
+- TIMESTAMPTZ timestamps.
+- Integer ticket quantities and available seats.
+- String-backed user roles and booking statuses.
+- Canonical lowercase email addresses.
+- Canonical uppercase event codes.
+- Restrictive foreign keys preserving booking history.
+- Future pessimistic event-row locking for transactional booking operations.
+
+The existing tests and approved schema document are the primary implementation contracts.
+
+Do not silently change their semantics.
+
+## 3. Create the Initial Flyway Migration
+
+Create:
+
+backend/src/main/resources/db/migration/V1__create_core_schema.sql
+
+Use clear, readable PostgreSQL SQL.
+
+Create the tables in dependency order:
+
+1. users
+2. events
+3. bookings
+
+### Users Table
+
+Implement the approved fields:
+
+- id
+- name
+- email
+- password_hash
+- role
+- created_at
+- updated_at
+
+Required integrity guarantees:
+
+- Generated BIGINT primary key.
+- Required fields must be NOT NULL.
+- Email addresses must be unique.
+- Stored email addresses must follow the approved canonical normalization contract.
+- Role must be restricted to USER or ADMIN.
+- Default role must be USER.
+- Audit timestamps must have appropriate defaults consistent with the tests.
+- No plaintext passwords or hardcoded administrator credentials.
+
+### Events Table
+
+Implement the approved fields:
+
+- id
+- event_code
+- name
+- venue
+- category
+- date_time
+- ticket_price
+- seats_available
+- created_at
+- updated_at
+
+Required integrity guarantees:
+
+- Generated BIGINT primary key.
+- Required fields must be NOT NULL.
+- Event codes must be unique.
+- Stored event codes must follow the approved canonical normalization contract.
+- Duplicate codes must be rejected on both insert and update.
+- Ticket price must not be negative.
+- Available seats must not be negative.
+- Ticket prices must use exact decimal storage.
+- Event timestamps must be timezone-safe.
+- Categories must remain flexible.
+
+Do not introduce a database CHECK constraint based on the current time for event availability. Time-dependent booking rules belong in future transactional business services.
+
+### Bookings Table
+
+Implement the approved fields:
+
+- id
+- user_id
+- event_id
+- tickets
+- total_price
+- booked_at
+- status
+
+Required integrity guarantees:
+
+- Generated BIGINT primary key.
+- Required user and event foreign keys.
+- Valid foreign key references.
+- Ticket quantity must be an integer greater than or equal to one.
+- Total price must not be negative.
+- Booking status must be restricted to CONFIRMED or CANCELLED.
+- Booking records must preserve historical total prices.
+- Changing an event's ticket price must not change stored booking totals.
+- Deleting referenced events or users must not silently destroy booking history.
+- Confirmed and cancelled bookings must retain valid references.
+
+Do not use cascading deletes for booking history.
+
+Do not add database triggers for booking price calculation, cancellation or seat changes. Those operations belong in future transactionally safe service logic.
+
+## 4. Constraints and Indexes
+
+Use descriptive names for primary keys, unique constraints, foreign keys and CHECK constraints where appropriate.
+
+Add only justified indexes supporting expected access patterns, such as:
+
+- Upcoming event queries by date.
+- Booking lookups by user.
+- Booking lookups by event.
+
+Avoid duplicate indexes where a primary key or unique constraint already creates the required index.
+
+Do not introduce speculative indexes without a clear purpose.
+
+Document any relevant design trade-offs.
+
+## 5. TDD Integrity
+
+The existing 24 RED tests are the contract for this checkpoint.
+
+Do not:
+
+- Delete failing tests.
+- Disable or skip tests.
+- Weaken assertions.
+- Change expected outcomes merely to obtain passing results.
+- Replace PostgreSQL with an in-memory database.
+- Mock database constraints.
+- Fabricate execution results.
+- Hardcode values specifically to satisfy individual test fixtures.
+
+If a genuine defect exists in a test, explain it and stop for approval before changing its intended behavior.
+
+Implement the smallest complete schema that satisfies the approved requirements.
+
+## 6. Database Safety
+
+Run all schema tests against the existing isolated PostgreSQL Testcontainers infrastructure first.
+
+Never use the development database for destructive testing.
+
+Do not execute:
+
+- docker compose down -v
+- Flyway clean
+- DROP DATABASE
+- Destructive schema resets
+
+Do not expose database passwords, credentials or environment secrets.
+
+Keep Hibernate schema validation enabled.
+
+Flyway must remain the authoritative schema management mechanism.
+
+Do not use Hibernate create, create-drop or update as a substitute for migrations.
+
+## 7. Verification
+
+First execute the focused tests from backend/:
+
+.\mvnw.cmd -B -ntp "-Dtest=CoreSchemaTest,EventCraftApplicationTest" test
+
+Expected outcome:
+
+- All 24 existing schema tests pass.
+- Existing foundation smoke test passes.
+- 25 total tests pass.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+
+Treat these as expected results, not results to report unless actually observed.
+
+Inspect Surefire reports and confirm that all constraint-related assertions now reach the intended database operations.
+
+Then execute the complete backend verification:
+
+.\mvnw.cmd -B -ntp clean verify
+
+Inspect the actual build and test results.
+
+Do not claim successful coverage of business services that do not yet exist.
+
+After isolated database tests pass, apply the migration to the existing development PostgreSQL database using the established local backend launcher.
+
+Verify non-destructively that:
+
+- Flyway recorded migration V1 successfully.
+- The users, events and bookings tables exist.
+- Their expected constraints exist.
+- The existing database volume was preserved.
+- No hardcoded users or sample administrator credentials were inserted.
+- The application can start with the updated schema.
+
+If existing development data or unexpected schema conflicts are discovered, stop and report them instead of resetting the database.
+
+Run git diff --check before reporting completion.
+
+## 8. Documentation and AI Transparency
+
+Update README.md and docs/core-schema.md only where necessary to accurately reflect:
+
+- The implemented schema.
+- The actual GREEN results.
+- The migration version.
+- Architectural decisions.
+- Current project status.
+- Actual AI assistance provided.
+
+Preserve genuine AI conversation history according to Incubyte's instructions.
+
+Do not mistake an exported request or saved prompt for a complete AI conversation.
+
+Do not fabricate, reconstruct, summarize or invent conversation transcripts.
+
+Do not commit private credentials or personal information.
+
+## 9. Out of Scope
+
+Do not implement:
+
+- Java domain entities.
+- Spring Data JPA repositories.
+- Registration or login.
+- JWT authentication.
+- Admin account provisioning.
+- Event CRUD APIs.
+- Event search.
+- Booking services.
+- Cancellation services.
+- Frontend features.
+- Payment integration.
+- Deployment.
+- CI/CD.
+- Unnecessary abstractions or database triggers.
+
+These will be implemented separately through genuine TDD cycles.
+
+## 10. Git Rules
+
+Do not automatically commit or push.
+
+Do not rewrite existing Git history.
+
+Preserve the original RED commit.
+
+Provide a suggested GREEN commit message with accurate AI co-authorship.
+
+Include applicable trailers:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Do not perform artificial refactoring merely to create additional commits.
+
+## 11. Required Completion Report
+
+Provide:
+
+1. Repository inspection results.
+2. Confirmation that the RED commit exists.
+3. Files created and modified.
+4. Implemented tables and constraints.
+5. Added indexes and their justification.
+6. Migration version and execution status.
+7. Actual RED-to-GREEN comparison.
+8. Exact commands executed.
+9. Actual passing or failing test results.
+10. Full Maven verification status.
+11. Development database verification.
+12. Any unresolved issues or warnings.
+13. Documentation changes.
+14. Suggested GREEN Git commit message.
+15. Confirmation that no out-of-scope features were implemented.
+
+If any test fails, investigate and resolve legitimate implementation defects without weakening the tests.
+
+Stop after completing the GREEN checkpoint.
+
+Do not proceed to Java domain modeling, repositories or further business functionality until explicitly instructed.
+
+Begin with repository inspection and implement the approved database schema carefully.

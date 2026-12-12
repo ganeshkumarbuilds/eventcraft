@@ -6,7 +6,7 @@ EventCraft is an event ticket booking project for the Incubyte Software Craftspe
 
 Phase 1 provides a Spring Boot application, a PostgreSQL integration smoke test, and a React shell displaying the project name. Ticketing workflows are scheduled for later phases.
 
-Phase 2 is at the Red checkpoint. The new database contract tests expect the proposed core schema and intentionally fail until the first domain migration is implemented. See the [schema proposal](docs/core-schema.md).
+Phase 2 has reached the database schema Green checkpoint. Flyway V1 creates users, events and bookings. All 24 PostgreSQL contract tests and the application smoke test passed in both the focused run and the full Maven verification. See the [core schema](docs/core-schema.md).
 
 ## Technology
 
@@ -75,3 +75,5 @@ Codex assisted with workspace inspection, dependency selection, backend and fron
 Personal reflections are reserved for the project author.
 
 For Phase 2 Red, Codex drafted the schema proposal, wrote and ran the PostgreSQL contract tests, and checked the existing smoke test. The original request is preserved in `prompts/phase-2-request.txt`.
+
+For schema Green, Codex implemented Flyway V1, ran the existing tests, applied the migration through the local launcher and verified the development schema and volume. The original request is saved in `prompts/phase-2-green-request.txt`. A full conversation export remains outstanding.
