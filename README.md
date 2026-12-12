@@ -115,6 +115,34 @@ docker run --rm --env-file .env.production -e SPRING_PROFILES_ACTIVE=prod -p 127
 
 For a hosted deployment, inject the same three variables from the platform secret store, select `SPRING_PROFILES_ACTIVE=prod`, and run the packaged JAR on Java 21. Supply a role with the privileges needed for the approved Flyway migrations. Use the application's primary datasource for Flyway.
 
+## Phase 4 Authentication API (proposed; RED only)
+
+The following is the target contract for the authentication phase. Authentication, authorization and administrator provisioning are not implemented yet.
+
+### Registration
+
+`POST /api/auth/register` is public and accepts `name`, `email` and `password`. Trim the name and email, normalize email to lowercase, and validate the email format. Passwords must be 12–128 characters; do not trim passwords. Ignore or reject caller-supplied role and password-hash fields, and always assign `USER`.
+
+Return `201 Created` with only `id`, `name`, `email` and `role`. Return `400 Bad Request` for invalid input and `409 Conflict` for duplicate email, including case variants. Use a consistent RFC 9457 `ProblemDetail` response and never include persistence details or password material.
+
+### Login and access tokens
+
+`POST /api/auth/login` is public and accepts `email` and `password`. Normalize email as for registration and use BCrypt to verify credentials. Return `200 OK` with `accessToken`, `tokenType: "Bearer"`, `expiresIn` (seconds) and the same safe user representation. Return the same generic `401 Unauthorized` problem for unknown email and wrong password.
+
+The proposed token uses Spring Security's JWT support with HS256, a Base64-encoded external key of at least 256 bits, a configured issuer and audience, the stable user ID as `sub`, and only necessary claims (`role`, `iat`, `exp`). The proposed lifetime is 60 minutes. Validate signature, issuer, audience and expiration; accept only HS256. Store signing material in deployment secrets, never source control. The tests use a distinct synthetic key supplied only to the test profile.
+
+### Authorization and errors
+
+Only registration and login are public. Require authentication for `GET /api/events`, `GET /api/events/search`, `POST /api/events/{id}/book`, `GET /api/bookings/me` and `POST /api/bookings/{id}/cancel`. Require `ADMIN` for `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}` and `POST /api/events/{id}/add-seats`. Return a consistent problem response for `401` and `403`. Booking ownership remains a service-layer responsibility when booking workflows are implemented.
+
+Authentication is stateless and uses `Authorization: Bearer`. There is currently no Actuator dependency or health endpoint. Keep API documentation limited to development/test or explicitly restricted in production. Configure CORS for exact frontend origins; allow only valid preflight requests for those origins, methods and headers. Do not use wildcard origins with credentials or blanket anonymous access.
+
+### Administrator provisioning proposal
+
+Use an opt-in startup bootstrap, disabled by default. When explicitly enabled, require `EVENTCRAFT_ADMIN_BOOTSTRAP_EMAIL` and `EVENTCRAFT_ADMIN_BOOTSTRAP_PASSWORD` from a secret manager or private local environment. Fail startup if configuration is incomplete. Create an administrator only if the email is absent, store a BCrypt hash, and never log the supplied password or hash. If the email already belongs to a `USER`, leave that account unchanged; do not elevate it. After initial provisioning, disable the bootstrap and remove its secret. This narrow bootstrap has a one-time operational secret-handling cost but avoids a public role-escalation API or hardcoded credentials.
+
+Keep credential verification behind authentication services and a narrowly scoped persistence projection; do not add a public password-hash accessor to `User`. Use request/response DTOs and focused `ProblemDetail` exception handling. Test-only probe routes exercise authorization on the approved API paths without implementing event or booking business behavior.
+
 ## My AI Usage
 
 Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
@@ -130,3 +158,5 @@ For Phase 3 Red, Codex wrote the JPA persistence tests and ran the backend suite
 For Phase 3 Green, Codex implemented the entities, enums and repositories, ran the committed tests, and documented the mapping and audit decisions. The original request is saved in `prompts/phase-3-green-request.txt`.
 
 For the Neon configuration, Codex separated database profiles, added pre-connection checks and offline tests, verified Git secret exclusions, and documented manual connectivity verification and deployment.
+
+For Phase 4 RED, Codex inspected the committed Neon configuration and persistence model, documented the proposed authentication contract, and added PostgreSQL Testcontainers API/security and administrator-bootstrap tests. No authentication implementation was added. The backend baseline command `.\mvnw.cmd test` passed all 42 existing tests. The focused command `.\mvnw.cmd -Dtest=AuthenticationApiRedTest,AdminBootstrapRedTest test` ran 41 tests: 2 passed, 39 failed, 0 errors and 0 skipped. The full `.\mvnw.cmd test` run executed 83 tests: 44 passed, 39 failed, 0 errors and 0 skipped; all original 42 still passed. Failures are early contract REDs: Spring Security's current default rejects public auth requests and every bearer token with 401 (the default response body is empty), and no administrator bootstrap creates an account or rejects incomplete enabled configuration. Thus login, registration validation, JWT claim validation and role-specific 403 behavior were not reached or demonstrated. The supplied Phase 4 request is preserved in `prompts/phase-4-red-request.txt`; this is a request copy, not a complete conversation export. The complete AI conversation history remains outstanding.
