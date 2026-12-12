@@ -6,6 +6,8 @@ EventCraft is an event ticket booking project for the Incubyte Software Craftspe
 
 Phase 1 provides a Spring Boot application, a PostgreSQL integration smoke test, and a React shell displaying the project name. Ticketing workflows are scheduled for later phases.
 
+Phase 2 is at the Red checkpoint. The new database contract tests expect the proposed core schema and intentionally fail until the first domain migration is implemented. See the [schema proposal](docs/core-schema.md).
+
 ## Technology
 
 The Java 21 backend uses Maven, Spring MVC, Spring Security with OAuth2 resource server and JWT libraries, Spring Data JPA, Hibernate, Jakarta Validation, Flyway, PostgreSQL and springdoc OpenAPI. JUnit Jupiter, Mockito, MockMvc, Testcontainers and JaCoCo support backend testing.
@@ -71,3 +73,5 @@ Vite writes production assets to `frontend/dist/`.
 Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
 
 Personal reflections are reserved for the project author.
+
+For Phase 2 Red, Codex drafted the schema proposal, wrote and ran the PostgreSQL contract tests, and checked the existing smoke test. The original request is preserved in `prompts/phase-2-request.txt`.
