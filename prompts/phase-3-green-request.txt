@@ -1,0 +1,427 @@
+# EVENTCRAFT — PHASE 3: JAVA DOMAIN MODEL AND PERSISTENCE GREEN CHECKPOINT
+
+## Your Role
+
+Act as a senior Java software engineer, Spring Boot architect, Hibernate specialist, PostgreSQL engineer, and disciplined Test-Driven Development practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Prioritize correctness, maintainability, security, clean code, pragmatic architecture, genuine TDD, and transparent AI-assisted development.
+
+Read and strictly follow the root AGENTS.md instructions.
+
+## 1. Current Project Status
+
+The following milestones are complete:
+
+- Spring Boot and React project foundation.
+- PostgreSQL 17 Docker environment.
+- Isolated PostgreSQL Testcontainers infrastructure.
+- Flyway V1 database migration.
+- Database schema RED and GREEN checkpoints.
+- Java persistence RED checkpoint.
+
+The previous database GREEN commit is b852137.
+
+Actual Phase 3 RED results:
+
+- 24 PostgreSQL schema tests passed.
+- 1 application smoke test passed.
+- 8 new JPA persistence tests failed.
+- 33 total backend tests executed.
+- Zero execution errors.
+- Zero skipped tests.
+- Maven exited with code 1.
+
+The eight new persistence tests failed because the required JPA entity mappings do not exist.
+
+The new test file is:
+
+backend/src/test/java/com/eventcraft/JpaPersistenceTest.java
+
+The Java persistence RED checkpoint has been reviewed and approved.
+
+## 2. Current Objective
+
+Implement the minimum complete and maintainable Java domain model and Spring Data JPA repositories required to satisfy the eight existing RED persistence tests.
+
+Complete only the GREEN checkpoint.
+
+Do not implement authentication, authorization services, JWT functionality, REST endpoints, booking services, cancellation algorithms or frontend features.
+
+## 3. Mandatory Repository Inspection
+
+Before making changes:
+
+- Read AGENTS.md.
+- Read README.md.
+- Read docs/core-schema.md.
+- Inspect the complete Flyway V1 migration.
+- Read JpaPersistenceTest.java in its entirety.
+- Inspect CoreSchemaTest.java.
+- Inspect EventCraftApplicationTest.java.
+- Inspect pom.xml and application.properties.
+- Check Git status and recent commit history.
+- Verify that the Phase 3 RED checkpoint has been committed.
+
+If the RED commit is missing, report it and stop.
+
+Preserve existing configurations, tests and database infrastructure.
+
+## 4. Approved Package Architecture
+
+Use feature-based packages:
+
+com.eventcraft.user
+- User
+- Role
+- UserRepository
+
+com.eventcraft.event
+- Event
+- EventRepository
+
+com.eventcraft.booking
+- Booking
+- BookingStatus
+- BookingRepository
+
+Keep related domain types together.
+
+Do not introduce unnecessary modules, generic base entities, microservices or complicated architectural abstractions.
+
+## 5. User Domain Model
+
+Create a JPA entity named User mapped to the users table.
+
+Required fields:
+
+- Long id
+- String name
+- String email
+- String passwordHash
+- Role role
+- Instant createdAt
+- Instant updatedAt
+
+Implementation requirements:
+
+- Use Jakarta Persistence annotations.
+- Map the primary key using the existing PostgreSQL identity strategy.
+- Map all fields consistently with Flyway V1.
+- Persist roles using EnumType.STRING.
+- Provide the required JPA no-argument constructor.
+- Prefer controlled constructors and domain methods over unrestricted public setters.
+- Follow the approved canonical email storage contract.
+- Use Locale.ROOT if application-level case normalization is implemented.
+- Ensure ordinary users default to USER through an appropriate construction path.
+- Support explicitly constructed ADMIN users without introducing insecure role assignment in future registration flows.
+- Never expose passwordHash through toString or logging.
+- Do not implement password hashing or authentication logic during this checkpoint.
+
+Create the Role enum containing:
+
+- USER
+- ADMIN
+
+Create UserRepository extending JpaRepository<User, Long>.
+
+Implement:
+
+Optional<User> findByEmail(String email)
+
+The repository lookup accepts the canonical email. Document where normalization is performed.
+
+## 6. Event Domain Model
+
+Create a JPA entity named Event mapped to the events table.
+
+Required fields:
+
+- Long id
+- String eventCode
+- String name
+- String venue
+- String category
+- Instant dateTime
+- BigDecimal ticketPrice
+- Integer seatsAvailable
+- Instant createdAt
+- Instant updatedAt
+
+Implementation requirements:
+
+- Map the existing identity primary key.
+- Use exact BigDecimal monetary values.
+- Match NUMERIC(19,2) precision and scale.
+- Match the approved PostgreSQL timestamp mappings.
+- Respect canonical uppercase event codes.
+- Use Locale.ROOT if application-level case normalization is implemented.
+- Preserve flexible event categories.
+- Provide only the constructors, accessors and controlled update methods justified by the current requirements.
+- Ensure meaningful updates refresh updatedAt.
+- Do not modify createdAt during updates.
+- Do not implement ticket booking or seat restoration algorithms.
+
+Create EventRepository extending JpaRepository<Event, Long>.
+
+Implement:
+
+Optional<Event> findByEventCode(String eventCode)
+
+Do not prematurely implement complex search queries or transactional locking methods.
+
+## 7. Booking Domain Model
+
+Create a JPA entity named Booking mapped to the bookings table.
+
+Required fields:
+
+- Long id
+- User user
+- Event event
+- Integer tickets
+- BigDecimal totalPrice
+- Instant bookedAt
+- BookingStatus status
+
+Implementation requirements:
+
+- Map the existing identity primary key.
+- Use required lazy many-to-one associations with User and Event.
+- Use the correct user_id and event_id join columns.
+- Do not introduce unnecessary bidirectional relationships.
+- Do not use cascading removal.
+- Store totalPrice independently from the current event ticket price.
+- Preserve historical booking totals.
+- Persist booking status using EnumType.STRING.
+- Initialize bookedAt once and preserve it across updates.
+- Match the existing database constraints.
+- Do not implement cancellation algorithms or seat inventory management.
+
+Create BookingStatus containing:
+
+- CONFIRMED
+- CANCELLED
+
+Create BookingRepository extending JpaRepository<Booking, Long>.
+
+Implement:
+
+List<Booking> findAllByUser_Id(Long userId)
+
+Verify that user-specific retrieval returns only the intended user's bookings.
+
+Do not expose this repository directly as a REST API.
+
+## 8. Audit Timestamp Strategy
+
+Implement the approved simple JPA lifecycle strategy.
+
+For User and Event:
+
+- Initialize createdAt and updatedAt using the same instant when inserting a new entity, while respecting legitimate explicitly supplied timestamps required by the approved test contract.
+- Refresh updatedAt when an entity is modified.
+- Preserve createdAt.
+- Ensure audit fields cannot be accidentally overwritten through ordinary business updates.
+
+For Booking:
+
+- Initialize bookedAt once.
+- Preserve the original booking timestamp.
+
+Use appropriate JPA lifecycle callbacks where justified.
+
+Account for PostgreSQL timestamp precision.
+
+Do not introduce artificial delays or hardcoded timestamps merely to satisfy tests.
+
+Document the relationship between Java lifecycle callbacks and existing PostgreSQL timestamp defaults.
+
+## 9. JPA Mapping and Clean Code Standards
+
+- Use consistent field access.
+- Use explicit mappings where necessary.
+- Use meaningful names and small, focused methods.
+- Follow SOLID, DRY, KISS and YAGNI.
+- Avoid Lombok Data.
+- Avoid unsafe entity equals, hashCode and toString implementations.
+- Do not introduce unnecessary public setters.
+- Do not expose sensitive fields.
+- Avoid premature service layers and mapper frameworks.
+- Ensure Hibernate schema validation succeeds against Flyway V1.
+- Do not modify the already-applied V1 migration.
+- Do not add dependencies unless genuinely required.
+
+## 10. Genuine TDD Integrity
+
+The eight existing persistence tests are the RED contract.
+
+Implement the necessary production code to make those tests pass.
+
+Do not:
+
+- Delete tests.
+- Disable tests.
+- Skip tests.
+- Weaken assertions.
+- Replace PostgreSQL with H2 or another in-memory database.
+- Mock persistence behavior to bypass integration tests.
+- Introduce reflection-based production code merely to satisfy the RED test implementation.
+- Hardcode test fixtures in production entities.
+- Fabricate results.
+
+The existing RED tests use JPA's runtime metamodel because the domain types did not exist when those tests were written.
+
+Keep the original tests unchanged during GREEN unless a genuine test defect is identified. If such a defect is found, explain it and stop for approval before changing the expected behavior.
+
+After GREEN, recommend whether replacing reflection-based test setup with compile-time typed entity and repository usage would be a worthwhile refactoring. Do not perform that refactoring during this checkpoint.
+
+## 11. Database Safety
+
+- Use isolated PostgreSQL Testcontainers for all integration tests.
+- Never execute destructive tests against the development database.
+- Preserve the existing development database and Docker volume.
+- Preserve the Flyway migration history.
+- Keep Hibernate ddl-auto=validate.
+- Keep Flyway clean disabled.
+- Do not modify V1.
+- Do not expose database credentials.
+- Do not create hardcoded administrator accounts.
+
+If a genuine schema incompatibility is discovered, explain it and request approval rather than silently changing the database migration.
+
+## 12. Verification
+
+First execute the focused persistence tests from backend/:
+
+.\mvnw.cmd -B -ntp "-Dtest=JpaPersistenceTest" test
+
+Expected outcome:
+
+- Eight persistence tests pass.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+
+Then execute the complete backend verification:
+
+.\mvnw.cmd -B -ntp clean verify
+
+Expected outcome:
+
+- 24 schema tests pass.
+- 1 application smoke test passes.
+- 8 JPA persistence tests pass.
+- 33 total backend tests pass.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+- Maven BUILD SUCCESS.
+
+These are expected results, not actual results to report unless observed.
+
+Inspect the Surefire reports to confirm all persistence assertions were reached and executed.
+
+Verify the following behaviors:
+
+- Generated identifiers.
+- Correct role persistence.
+- Canonical repository lookups.
+- Audit timestamp persistence and updates.
+- Exact monetary values.
+- Timezone-safe event timestamps.
+- Correct booking associations.
+- Both booking statuses.
+- User-specific booking retrieval.
+- Historical booking total preservation.
+- Protection against deleting events with booking records.
+
+Verify application startup against the existing development PostgreSQL database using the established launcher.
+
+Confirm Hibernate validates the mappings without modifying the schema.
+
+Run git diff --check.
+
+## 13. Documentation and AI Transparency
+
+Update README.md and relevant architecture documentation to accurately describe:
+
+- Implemented Java domain model.
+- Feature-based package structure.
+- JPA mapping decisions.
+- Repository methods.
+- Audit timestamp strategy.
+- Actual GREEN test results.
+- Current limitations.
+- AI assistance provided.
+
+Preserve complete original conversation histories according to Incubyte's assessment requirements.
+
+Saved prompts alone do not satisfy the complete AI conversation history requirement.
+
+Do not fabricate, summarize or reconstruct conversation exports.
+
+## 14. Out of Scope
+
+Do not implement:
+
+- User registration.
+- User login.
+- Password encoding services.
+- JWT issuance or validation.
+- Security filters.
+- Administrator provisioning.
+- REST controllers.
+- Event management APIs.
+- Event search.
+- Ticket booking transactions.
+- Cancellation logic.
+- Frontend functionality.
+- Payments.
+- CI/CD.
+- Deployment.
+
+Do not weaken the existing Spring Security configuration.
+
+## 15. Git Policy
+
+Do not automatically commit or push.
+
+Preserve the committed RED checkpoint.
+
+Provide a suggested GREEN commit message containing an accurate description of AI assistance and applicable co-author trailers.
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Do not rewrite or fabricate Git history.
+
+## 16. Required Completion Report
+
+Report:
+
+1. Repository inspection findings.
+2. Confirmation that the RED commit exists.
+3. Created and modified files.
+4. Final feature-based package structure.
+5. Entity mapping decisions.
+6. Repository methods implemented.
+7. Audit timestamp implementation.
+8. RED-to-GREEN test comparison.
+9. Exact commands executed.
+10. Actual focused persistence test results.
+11. Actual full Maven verification results.
+12. Hibernate schema validation status.
+13. Development database startup verification.
+14. Any warnings, defects or unresolved issues.
+15. Recommended refactoring opportunities, if any.
+16. Documentation and AI usage updates.
+17. Suggested GREEN Git commit message.
+18. Confirmation that no out-of-scope functionality was implemented.
+
+Stop after completing the GREEN checkpoint.
+
+Do not proceed to authentication or further business functionality until explicitly instructed.
+
+Begin with repository inspection and carefully implement the approved Java persistence layer.

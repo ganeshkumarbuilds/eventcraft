@@ -1,0 +1,127 @@
+package com.eventcraft.event;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "events")
+public class Event {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "event_code", nullable = false, unique = true)
+    private String eventCode;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false)
+    private String venue;
+
+    @Column(nullable = false)
+    private String category;
+
+    @Column(name = "date_time", nullable = false)
+    private Instant dateTime;
+
+    @Column(name = "ticket_price", nullable = false, precision = 19, scale = 2)
+    private BigDecimal ticketPrice;
+
+    @Column(name = "seats_available", nullable = false)
+    private Integer seatsAvailable;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Event() {
+    }
+
+    public Event(String eventCode, String name, String venue, String category, Instant dateTime,
+                 BigDecimal ticketPrice, Integer seatsAvailable) {
+        this.eventCode = eventCode.strip().toUpperCase(Locale.ROOT);
+        this.name = name;
+        this.venue = venue;
+        this.category = category;
+        this.dateTime = dateTime;
+        this.ticketPrice = ticketPrice;
+        this.seatsAvailable = seatsAvailable;
+    }
+
+    public void changeVenue(String venue) {
+        this.venue = venue;
+    }
+
+    public void changeTicketPrice(BigDecimal ticketPrice) {
+        this.ticketPrice = ticketPrice;
+    }
+
+    @PrePersist
+    private void initializeTimestamps() {
+        if (createdAt == null) {
+            createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        }
+        if (updatedAt == null) {
+            updatedAt = createdAt;
+        }
+    }
+
+    @PreUpdate
+    private void refreshUpdatedAt() {
+        updatedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getEventCode() {
+        return eventCode;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getVenue() {
+        return venue;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public Instant getDateTime() {
+        return dateTime;
+    }
+
+    public BigDecimal getTicketPrice() {
+        return ticketPrice;
+    }
+
+    public Integer getSeatsAvailable() {
+        return seatsAvailable;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+}
