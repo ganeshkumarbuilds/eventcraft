@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { startTransition, useState, useEffect } from 'react'
 import { Ticket, Menu, X, LogOut } from 'lucide-react'
 import {
   Link,
@@ -93,8 +93,11 @@ export default function Layout() {
                 <button
                   className="plain"
                   onClick={() => {
-                    logout()
-                    navigate('/')
+                    // Clear the session in the same transition as leaving the guarded route.
+                    startTransition(() => {
+                      logout()
+                      navigate('/', { replace: true })
+                    })
                   }}
                 >
                   Log out <LogOut />
