@@ -338,7 +338,7 @@ The browser check compared document and viewport widths at 375, 768 and 1440 pix
 
 ## My AI Usage
 
-The project history credits Codex and ChatGPT. The phase notes below describe documented Codex work. ChatGPT is credited in the commit trailers. The author still needs to verify its specific contributions against the original conversations. Saved request files in **prompts/** are partial evidence. Complete histories require author review and inclusion before submission.
+The project history credits Codex, ChatGPT and GitHub Copilot. The phase notes below describe documented Codex work. ChatGPT and GitHub Copilot are credited in assisted commit trailers where this assistant used them. The author still needs to verify specific contributions against the original conversations. Saved request files in **prompts/** are partial evidence. Complete histories require author review and inclusion before submission.
 
 ### Assistance by phase
 

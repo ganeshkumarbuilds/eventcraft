@@ -52,30 +52,42 @@ The authorized API provisioning mechanism and 3 offline provisioning tests passe
 - DEMO-TALES Theatre Storytelling Evening
 - DEMO-DUSK Acoustic Sunset Concert
 
-Live discovery reported exactly 16 cards. The final environment contained one sold-out event, one 3-seat limited event, two free events, and one INR 750 event used for the customer journey.
+Live discovery reported exactly 16 cards. The final environment contained one sold-out event, one 3-seat limited event, two free events, and one INR 750 event used for the customer journey. The provisioning mechanism was not re-run for this verification phase because it is already complete.
 
 ## Endpoint verification
 
 The eleven mandatory endpoints are implemented and covered by the 191-test backend suite. Live authenticated HTTP verification is limited to customer registration, login, event discovery, booking and booking history/cancellation. Administrator-only writes and cross-account cancellation require private production credentials.
 
-## Administrator and credential-blocked verification
+## Remaining credential-gated verification
 
-Not verified against production:
+The secure script `scripts/verify_production_remaining.py` has two passing offline tests and prompts for administrator credentials privately.
 
+```powershell
+cd C:\Projects\eventcraft
+python -B scripts\verify_production_remaining.py --production
+```
+
+The command prompts for the administrator email and password with hidden terminal input. It does not print credentials, accept them as command-line arguments or write them to files. It creates one dedicated temporary event, updates it, adds seats and deletes it only because it is unreferenced. It registers two disposable synthetic customer accounts, verifies ordinary-user mutation denial, cross-account cancellation denial and duplicate cancellation denial, checks individual and combined search filters, and compares the demonstration event-code set before and after verification.
+
+Not yet executed against production:
+
+- Administrator authentication through this script
 - Administrator create, update, add-seats and delete operations
 - Ordinary-user event mutation restrictions
 - Cross-account booking cancellation
 - Duplicate cancellation through the HTTP API
-- Production JWT invalid/expired-token probes
-- Full 16-event catalogue provisioning
+- Individual and combined search filter responses
+- Live administrator dashboard screenshots
+- Administrator bootstrap disabled state
 
-These remain manual or private-credential actions. No secrets were requested or recorded.
+The bootstrap-disabled state cannot be proved by the public API or browser session alone. Verify it in the Render dashboard and record the deployment environment value as `false`, or leave it explicitly pending manual verification.
 
 ## Regression evidence
 
 - Backend: 191 passed, 0 failed, 0 errors, 0 skipped
 - Frontend: 26 passed, 0 failed
 - Offline provisioning: 3 passed
+- Remaining-verification script: 2 passed offline
 - Docker backend image: passed
 - Frontend production build: passed
 - npm production dependency audit: 0 vulnerabilities

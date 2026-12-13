@@ -21,3 +21,12 @@ The clean frontend rerun passed 26 Vitest cases, the Vite production build passe
 Actual Chrome verification at revision `e60a230` registered a synthetic customer, reached `/events` through automatic login, booked 2 DEMO-HYD tickets for the server-confirmed ₹1,500.00 total, refreshed My bookings, cancelled the booking and observed the exact 120-seat inventory restoration. A sold-out card, a 3-seat card and a free card were also verified.
 
 After repeated live discovery observations, `/events` reported exactly 16 `[Demo]` cards. The page included the sold-out DEMO-BAT event, limited DEMO-LAUGH inventory, free DEMO-ART and DEMO-MEET events, and the 120-seat DEMO-HYD event used for booking verification.
+
+## Remaining-verification script
+
+`scripts/verify_production_remaining.py` has 2 passing offline tests:
+
+- Administrator-role authentication stops before mutations.
+- Demonstration event codes are listed before and after the isolated verification flow.
+
+The script is not credential-gated evidence until it is run by the administrator with the private terminal command documented in [the production verification record](../../docs/production-verification.md).
