@@ -90,6 +90,13 @@ public class Booking {
         return bookedAt;
     }
 
+    void cancel() {
+        if (status != BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed bookings can be cancelled.");
+        }
+        status = BookingStatus.CANCELLED;
+    }
+
     public BookingStatus getStatus() {
         return status;
     }

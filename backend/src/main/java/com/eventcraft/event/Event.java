@@ -68,7 +68,17 @@ public class Event {
         this.ticketPrice = ticketPrice.setScale(2, RoundingMode.UNNECESSARY);
     }
 
-    void addSeats(int quantity) {
+    public void reserveSeats(int quantity) {
+        if (quantity < 1 || quantity > seatsAvailable) {
+            throw new IllegalArgumentException("Invalid reservation quantity.");
+        }
+        seatsAvailable -= quantity;
+    }
+
+    public void addSeats(int quantity) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Seat addition must be positive.");
+        }
         seatsAvailable = Math.addExact(seatsAvailable, quantity);
     }
 

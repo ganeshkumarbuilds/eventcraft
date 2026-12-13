@@ -12,7 +12,9 @@ Phase 3 has reached persistence Green. The user, event and booking packages cont
 
 Phase 4 has reached authentication Green. Registration creates an ordinary user. Login issues a signed, short-lived JWT. Stateless security protects the approved user and administrator routes. Passwords are BCrypt-hashed, API errors use safe problem responses, CORS is restricted to configured exact origins, and administrator bootstrap is opt-in. The phase adds no event or booking business operations and does not change Flyway V1.
 
-Phase 5 implements authenticated upcoming event discovery and search, plus administrator creation, metadata updates, deletion and seat additions. Ticket booking and cancellation are pending.
+Phase 5 implements authenticated upcoming event discovery and search, plus administrator creation, metadata updates, deletion and seat additions.
+
+Phase 6 implements ticket booking, personal history and owner-only cancellation. Inventory updates and booking changes commit together.
 
 ## Technology
 
@@ -162,7 +164,7 @@ The token uses Spring Security's JWT support with HS256, a Base64-encoded extern
 | USER or ADMIN | GET /api/events, GET /api/events/search, POST /api/events/{id}/book, GET /api/bookings/me and POST /api/bookings/{id}/cancel |
 | ADMIN | POST /api/events, PUT /api/events/{id}, DELETE /api/events/{id} and POST /api/events/{id}/add-seats |
 
-Spring Security maps the signed role to a ROLE_ authority and denies all other paths, including API documentation. Booking and cancellation paths have test probes only. Booking ownership checks belong to the future service layer. Nimbus validates HS256 signatures and token claims with zero clock skew. Keep clocks synchronized. Role changes take effect on a new login. Previously issued tokens retain their claims until expiry. Refresh and individual token revocation are outside this phase.
+Spring Security maps the signed role to a ROLE_ authority and denies all other paths, including API documentation. The booking service enforces ownership for both roles. Nimbus validates HS256 signatures and token claims with zero clock skew. Keep clocks synchronized. Role changes take effect on a new login. Previously issued tokens retain their claims until expiry. Refresh and individual token revocation are outside this phase.
 
 Bearer authentication uses the Authorization header. Browsers do not automatically attach this credential, so the stateless filter chain disables CSRF protection. Form login and HTTP Basic are inactive. CORS allows exact origins without credentials. Authentication and authorization errors use application/problem+json with type, title, status and detail. An instance path may also be present. Invalid or oversized inputs return 400. Unknown accounts and wrong passwords return the same 401 detail. Missing or invalid tokens return 401 and insufficient privileges return 403.
 
@@ -221,13 +223,13 @@ Use the same metadata for `PUT /api/events/42`, omitting inventory. Send `{"seat
 
 For example, `GET /api/events/search?name=music&venue=city&category=concert&maxPrice=500&startDate=2035-01-01T00:00:00Z` returns a JSON array. PostgreSQL evaluates the filters through JPA specifications. Substring searches use literal character positions, so user input cannot introduce LIKE wildcards. Empty searches return an empty array when nothing matches.
 
-## Phase 6 booking API proposal (RED)
+## Phase 6 booking API
 
-These routes have security rules but no production handlers yet. Run `.\mvnw.cmd -B -ntp "-Dtest=BookingApiRedTest" test` from `backend` with Docker running. The suite uses a disposable PostgreSQL 17 container and a fixed UTC event clock.
+Run `.\mvnw.cmd -B -ntp "-Dtest=BookingApiRedTest" test` from `backend` with Docker running. The suite uses a disposable PostgreSQL 17 container and a fixed UTC event clock.
 
 Both USER and ADMIN act only on their own bookings. The verified JWT subject determines the account. Client identity, price, total and status fields cannot override server values.
 
-| Request | Proposed success |
+| Request | Success |
 | --- | --- |
 | `POST /api/events/{id}/book` with `{"tickets":2}` | 201 with the persisted CONFIRMED booking |
 | `GET /api/bookings/me` | 200 with a personal array, including past events and cancelled bookings, ordered by bookedAt descending then id descending. Empty history returns `[]`. |
@@ -237,7 +239,7 @@ Each booking response contains only `id`, `eventId`, `eventCode`, `eventName`, `
 
 Errors use ProblemDetail. Malformed JSON or a missing, fractional, nonpositive or out-of-range integer quantity returns 400. Missing or invalid JWTs return 401. Cancelling another person's booking returns 403 even for an administrator. Missing events or bookings return 404. Insufficient seats, an event starting now or earlier, repeat cancellation and either overflow below return 409.
 
-### Planned transaction boundaries
+### Transaction boundaries
 
 Each operation below runs in one transaction. Both acquire the event write lock through `findByIdForUpdate` before checking the event start against the shared clock or changing inventory.
 
@@ -271,3 +273,5 @@ For Phase 5 RED, Codex wrote and ran the event API tests using MockMvc, signed J
 For Phase 5 GREEN, Codex implemented the six event endpoints, validation, database filters and transactional locking. Codex isolated the authentication probes in their test context and ran both suites. All 60 event cases passed. Maven clean verify passed 154 tests including all 94 previous cases, with zero failures, errors or skips. The original request is in `prompts/phase-5-green-request.txt`. The full conversation export remains outstanding.
 
 For Phase 6 RED, Codex inspected the event locking and authentication probes, wrote the booking integration tests, documented the proposed API and ran both Maven suites. Three JWT rejection cases passed and 34 cases failed at absent booking routes. The full run passed all 154 previous tests, with 157 passes and 34 failures overall, zero errors and zero skips. Booking rules, races and rollback remain unverified. The original request is in `prompts/phase-6-red-request.txt`. The full conversation export remains outstanding.
+
+For Phase 6 GREEN, Codex implemented the three booking endpoints, event-first locking, ownership checks, price capture and inventory updates. Codex isolated the new controller in the authentication probe context and ran the unchanged booking suite. All 37 focused cases passed. Maven clean verify passed all 191 cases with zero failures, errors or skips. The approval request is in `prompts/phase-6-green-request.txt`. The full session export remains outstanding.

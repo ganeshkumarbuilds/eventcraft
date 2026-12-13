@@ -444,6 +444,7 @@ class AuthenticationApiRedTest {
         public void configurePathMatch(org.springframework.web.servlet.config.annotation.PathMatchConfigurer configurer) {
             // Keep the original authorization probes on their paths in this context only.
             configurer.addPathPrefix("/isolated", com.eventcraft.event.EventController.class::equals);
+            configurer.addPathPrefix("/isolated-booking", com.eventcraft.booking.BookingController.class::equals);
         }
 
         @Bean

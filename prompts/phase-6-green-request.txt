@@ -1,0 +1,30 @@
+The Phase 6 RED checkpoint has been reviewed and approved.
+
+
+
+I explicitly authorize you to proceed with Prompt 11 — Ticket Booking, History and Cancellation GREEN.
+
+1. Inspect and commit the existing RED changes with both ChatGPT and Codex co-author trailers.
+2. Implement all three remaining booking API endpoints.
+3. Implement transactional booking, ownership enforcement, cancellation, monetary precision, seat restoration and concurrency protection.
+4. Preserve all 37 booking tests and 154 existing regression tests.
+5. Execute the focused booking tests and full Maven clean verify.
+6. Verify that all 191 backend tests pass without failures, errors or skips.
+7. Review changes for secrets and unrelated modifications.
+8. Commit the successful GREEN implementation with both AI co-author trailers.
+9. Push both commits to origin/main.
+10. Provide the actual test results, commit hashes and final repository status.
+
+Follow all requirements from Prompt 11 and AGENTS.md.
+
+
+
+Do not repeat the RED development phase. Do not connect to Neon, modify Flyway V1, weaken tests or begin frontend development.
+
+
+
+I authorize the necessary Git commits and normal Git push for this phase.
+
+
+
+Proceed directly with GREEN implementation.
