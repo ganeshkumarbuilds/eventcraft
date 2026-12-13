@@ -29,8 +29,11 @@ function Secret({ confirm, register }) {
 export default function Account({ register = false }) {
   const { client, signIn, user, expired } = useSession()
   const { run, busy, error, fail } = useAction()
+  const [signingIn, setSigningIn] = useState(false)
   const { state } = useLocation(),
     navigate = useNavigate()
+  if (user && signingIn)
+    return <Navigate to="/events" state={{ welcome: true }} replace />
   if (user)
     return (
       <Navigate
@@ -58,13 +61,19 @@ export default function Account({ register = false }) {
     run(async () => {
       if (register) {
         await client.register({ name, email, password })
+        setSigningIn(true)
+      }
+      try {
+        const result = await client.login({ email, password })
+        if (!result?.accessToken || !result.user || !(result.expiresIn > 0))
+          throw new Error('Unable to sign in. Please try again.')
+        signIn(result)
+      } catch (error) {
+        if (!register) throw error
         navigate('/login', {
-          state: { ...state, created: true },
+          state: { from: state?.from, created: true },
           replace: true,
         })
-      } else {
-        const result = await client.login({ email, password })
-        signIn(result)
       }
     })
   }
@@ -106,8 +115,8 @@ export default function Account({ register = false }) {
           </>
         )}
         <ErrorNote message={error} />
-        <button disabled={busy}>
-          {busy ? 'Please wait…' : register ? 'Create account' : 'Log in'}{' '}
+        <button disabled={busy || signingIn}>
+          {signingIn ? 'Signing in…' : busy ? 'Please wait…' : register ? 'Create account' : 'Log in'}{' '}
           <ArrowRight />
         </button>
         <p>

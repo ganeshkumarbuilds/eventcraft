@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>EventCraft</title>
+  <g transform="rotate(-10 20 20)">
+    <rect x="2" y="2" width="36" height="36" rx="11" fill="#6c37ea"/>
+    <g transform="translate(8 8)" fill="none" stroke="white" stroke-width="2.2"
+       stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+      <path d="M13 5v2m0 4v2m0 4v2"/>
+    </g>
+  </g>
+</svg>

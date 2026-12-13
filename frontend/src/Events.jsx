@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, Search, CheckCircle2 } from 'lucide-react'
 import { artwork } from './Home'
 import { useSession } from './Session'
@@ -126,6 +126,7 @@ function Reserve({ event, close, refresh, now, loading }) {
   )
 }
 export default function Events() {
+  const { state } = useLocation()
   const { client } = useSession(),
     [search, update] = useSearchParams()
   const [filters, set] = useState(() => ({
@@ -153,6 +154,9 @@ export default function Events() {
   return (
     <section className="wrap section">
       <h1>Discover events</h1>
+      {state?.welcome && (
+        <p role="status">Welcome to EventCraft! Your account is ready.</p>
+      )}
       <p>Find upcoming experiences that fit your plans.</p>
       <div className="panel filters">
         <div className="row">
