@@ -221,6 +221,31 @@ Use the same metadata for `PUT /api/events/42`, omitting inventory. Send `{"seat
 
 For example, `GET /api/events/search?name=music&venue=city&category=concert&maxPrice=500&startDate=2035-01-01T00:00:00Z` returns a JSON array. PostgreSQL evaluates the filters through JPA specifications. Substring searches use literal character positions, so user input cannot introduce LIKE wildcards. Empty searches return an empty array when nothing matches.
 
+## Phase 6 booking API proposal (RED)
+
+These routes have security rules but no production handlers yet. Run `.\mvnw.cmd -B -ntp "-Dtest=BookingApiRedTest" test` from `backend` with Docker running. The suite uses a disposable PostgreSQL 17 container and a fixed UTC event clock.
+
+Both USER and ADMIN act only on their own bookings. The verified JWT subject determines the account. Client identity, price, total and status fields cannot override server values.
+
+| Request | Proposed success |
+| --- | --- |
+| `POST /api/events/{id}/book` with `{"tickets":2}` | 201 with the persisted CONFIRMED booking |
+| `GET /api/bookings/me` | 200 with a personal array, including past events and cancelled bookings, ordered by bookedAt descending then id descending. Empty history returns `[]`. |
+| `POST /api/bookings/{id}/cancel` | 200 with the retained CANCELLED booking and its original ID, timestamp and total |
+
+Each booking response contains only `id`, `eventId`, `eventCode`, `eventName`, `venue`, `category`, `eventDateTime`, `tickets`, `totalPrice`, `bookedAt` and `status`. Event metadata may reflect later edits. The total always comes from the booking.
+
+Errors use ProblemDetail. Malformed JSON or a missing, fractional, nonpositive or out-of-range integer quantity returns 400. Missing or invalid JWTs return 401. Cancelling another person's booking returns 403 even for an administrator. Missing events or bookings return 404. Insufficient seats, an event starting now or earlier, repeat cancellation and either overflow below return 409.
+
+### Planned transaction boundaries
+
+Each operation below runs in one transaction. Both acquire the event write lock through `findByIdForUpdate` before checking the event start against the shared clock or changing inventory.
+
+- Booking checks current availability, including sales of the final seat. Multiply the locked ticket price by the quantity using BigDecimal. Allow zero and reject totals outside NUMERIC(19,2) before writing. Decrement inventory and insert the confirmed booking together.
+- Cancellation resolves the event ID first, locks the event, then locks and reloads the booking to avoid stale state. Recheck existence, ownership, status and start time. Check integer capacity before restoring the original quantity and marking the booking cancelled.
+
+The tests coordinate simultaneous HTTP requests with a barrier and bounded waits. Two rollback cases add a deferred foreign key only in the disposable database to force a commit failure, then remove it. Flyway V1 stays unchanged.
+
 ## My AI Usage
 
 Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
@@ -244,3 +269,5 @@ For Phase 4 Green, Codex reviewed and completed the existing authentication draf
 For Phase 5 RED, Codex wrote and ran the event API tests using MockMvc, signed JWTs and disposable PostgreSQL. All 94 prior cases and six new authorization cases passed. The remaining 54 event cases failed at missing routes. The supplied brief is preserved in `prompts/phase-5-red-request.txt`. The full session export remains outstanding.
 
 For Phase 5 GREEN, Codex implemented the six event endpoints, validation, database filters and transactional locking. Codex isolated the authentication probes in their test context and ran both suites. All 60 event cases passed. Maven clean verify passed 154 tests including all 94 previous cases, with zero failures, errors or skips. The original request is in `prompts/phase-5-green-request.txt`. The full conversation export remains outstanding.
+
+For Phase 6 RED, Codex inspected the event locking and authentication probes, wrote the booking integration tests, documented the proposed API and ran both Maven suites. Three JWT rejection cases passed and 34 cases failed at absent booking routes. The full run passed all 154 previous tests, with 157 passes and 34 failures overall, zero errors and zero skips. Booking rules, races and rollback remain unverified. The original request is in `prompts/phase-6-red-request.txt`. The full conversation export remains outstanding.

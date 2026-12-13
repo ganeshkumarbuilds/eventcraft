@@ -1,0 +1,622 @@
+# EVENTCRAFT — PHASE 6: TICKET BOOKING, BOOKING HISTORY AND CANCELLATION — RED CHECKPOINT
+
+## 1. Your Role
+
+Act as a senior Java software engineer, Spring Boot architect, PostgreSQL transaction specialist, REST API designer, application security engineer and disciplined Test-Driven Development practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+This phase implements the core purpose of the application. Prioritize transactional correctness, prevention of overbooking, authorization, meaningful tests, maintainability and genuine TDD.
+
+The submission deadline is approaching. Work efficiently and avoid unnecessary abstractions, unrelated changes and optional features.
+
+Read and strictly follow AGENTS.md.
+
+## 2. Current Project Status
+
+Completed milestones:
+
+- Java 21 and Spring Boot 3.5.16 backend.
+- React, Vite and Tailwind CSS foundation.
+- PostgreSQL 17 development database.
+- Isolated PostgreSQL Testcontainers infrastructure.
+- Neon production database configuration.
+- Flyway V1 database migration.
+- User, Event and Booking JPA entities.
+- Spring Data JPA repositories.
+- User registration and login.
+- BCrypt password protection.
+- JWT authentication.
+- Stateless role-based authorization.
+- Secure administrator provisioning.
+- Centralized ProblemDetail error responses.
+- Event creation, listing, searching, updating and deletion.
+- Administrator seat additions.
+- Reusable pessimistic event-row locking.
+
+Latest verified backend results:
+
+- 154 tests executed.
+- 154 tests passed.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+- Maven BUILD SUCCESS.
+
+Verified prerequisite commits include:
+
+- 14c46db — Event management RED.
+- 5b51058 — Authentication GREEN.
+- cf3ec29 — Authentication RED.
+- 3ab5640 — Neon production configuration.
+- 3bf4723 — JPA persistence GREEN.
+
+Verify that the subsequent Phase 5 event-management GREEN commit exists.
+
+The following reusable repository method is already implemented:
+
+Optional<Event> findByIdForUpdate(Long id);
+
+Preserve and reuse this locking strategy during the future GREEN implementation.
+
+## 3. Current Objective
+
+Establish genuine RED tests for the remaining three mandatory API endpoints:
+
+- POST /api/events/{id}/book
+- GET /api/bookings/me
+- POST /api/bookings/{id}/cancel
+
+The tests must specify:
+
+- Successful ticket booking.
+- Ticket quantity validation.
+- Prevention of overbooking.
+- Prevention of booking started events.
+- Exact monetary calculations.
+- Historical price preservation.
+- User-specific booking history.
+- Booking ownership enforcement.
+- Booking cancellation.
+- Seat restoration.
+- Duplicate cancellation prevention.
+- Transactional atomicity.
+- Concurrent booking and cancellation safety.
+
+Complete ONLY the RED checkpoint.
+
+Do not implement production booking or cancellation functionality during this phase.
+
+## 4. Mandatory Repository Inspection
+
+Before modifying files:
+
+- Read AGENTS.md and README.md.
+- Verify Git status and recent commit history.
+- Confirm the Phase 5 GREEN checkpoint has been committed.
+- Inspect User.java and UserRepository.java.
+- Inspect Event.java and EventRepository.java.
+- Inspect EventService.java and its transaction boundaries.
+- Inspect Booking.java, BookingStatus.java and BookingRepository.java.
+- Inspect the existing Flyway V1 migration.
+- Inspect JWT authentication and principal resolution.
+- Inspect the existing SecurityFilterChain.
+- Inspect the shared injectable Clock.
+- Inspect ProblemDetail error handling.
+- Inspect EventApiRedTest.java.
+- Inspect AuthenticationApiRedTest.java and its remaining booking-route probes.
+- Reuse existing PostgreSQL Testcontainers infrastructure.
+
+If the previous GREEN commit is missing, stop and report it.
+
+Never display private environment values or credentials.
+
+## 5. Required API Contract
+
+### POST /api/events/{id}/book
+
+Access: Authenticated USER or ADMIN.
+
+Example request:
+
+{
+  "tickets": 2
+}
+
+Proposed successful response: HTTP 201 Created with the persisted booking representation.
+
+### GET /api/bookings/me
+
+Access: Authenticated USER or ADMIN.
+
+Success: HTTP 200 OK.
+
+Return only bookings belonging to the authenticated user.
+
+### POST /api/bookings/{id}/cancel
+
+Access: Authenticated USER or ADMIN.
+
+Success: HTTP 200 OK with the updated cancelled booking representation.
+
+Only the original booking owner may cancel a booking.
+
+Administrator status must not override booking ownership.
+
+Document these proposed response contracts consistently in the tests and README.
+
+## 6. Ticket Booking Business Rules
+
+A booking request must:
+
+- Identify the authenticated user from the verified JWT subject.
+- Never trust a user ID supplied by the client.
+- Locate the requested event.
+- Require a positive whole-number ticket quantity.
+- Reject missing quantities.
+- Reject zero quantities.
+- Reject negative quantities.
+- Reject fractional quantities.
+- Reject quantities outside the supported integer range.
+- Reject nonexistent events.
+- Reject events that have already started.
+- Reject events starting exactly at the current time.
+- Reject requests exceeding the currently available seats.
+- Permit booking all remaining available seats.
+- Permit booking zero-priced events.
+- Calculate the total price using BigDecimal.
+- Use the persisted event price, never a client-supplied price.
+- Preserve exact decimal arithmetic.
+- Reject a calculated total exceeding NUMERIC(19,2) before modifying persistent state.
+- Persist the booking with CONFIRMED status.
+- Persist the authenticated user and event references.
+- Persist the requested ticket quantity.
+- Persist the captured total price.
+- Persist the booking timestamp.
+- Decrease available seats by exactly the booked quantity.
+
+Invalid requests must leave both booking records and seat inventory unchanged.
+
+The booking operation must be atomic.
+
+## 7. Transaction and Concurrency Contract
+
+The future GREEN implementation must reuse the existing event-row pessimistic write lock.
+
+The intended booking sequence is:
+
+1. Start a database transaction.
+2. Acquire the event-row lock using findByIdForUpdate.
+3. Read the latest event state.
+4. Evaluate the current time and available seats after acquiring the lock.
+5. Validate the requested ticket quantity.
+6. Capture the current persisted ticket price.
+7. Calculate and validate the booking total.
+8. Decrement available seats.
+9. Persist the confirmed booking.
+10. Commit both changes atomically.
+
+The tests must establish that simultaneous booking requests cannot oversell an event.
+
+Example:
+
+- Initial availability: five seats.
+- Two simultaneous requests each request four tickets.
+- Exactly one request succeeds.
+- Exactly one request receives an appropriate conflict response.
+- Final availability: one seat.
+- Exactly one confirmed booking exists for these requests.
+
+Do not assume which concurrent request will succeed.
+
+Use synchronization barriers, independent transactions and bounded test timeouts where appropriate.
+
+Do not rely on arbitrary Thread.sleep calls.
+
+Concurrent operations involving seat additions, metadata changes, booking and cancellation must not overwrite inventory or historical booking prices.
+
+Do not implement distributed locks, Redis locks or external queue infrastructure.
+
+## 8. Booking Response DTO
+
+Define a safe and consistent BookingResponse contract for future frontend integration.
+
+Recommended fields:
+
+- id
+- eventId
+- eventCode
+- eventName
+- venue
+- category
+- eventDateTime
+- tickets
+- totalPrice
+- bookedAt
+- status
+
+Use CONFIRMED and CANCELLED as the supported status values.
+
+The totalPrice must come from the stored booking record.
+
+Do not recalculate historical totals using the current event ticket price.
+
+Event metadata may reflect the current associated event because the existing schema captures the booking total but does not snapshot all event metadata.
+
+Do not expose:
+
+- Passwords.
+- Password hashes.
+- JWT secrets.
+- Other users' private information.
+- Internal Hibernate structures.
+
+Do not serialize JPA entities directly.
+
+## 9. Personal Booking History
+
+GET /api/bookings/me
+
+Requirements:
+
+- Identify the user exclusively from the authenticated principal.
+- Return only that user's bookings.
+- Include confirmed bookings.
+- Include cancelled bookings.
+- Include bookings for events that have already started.
+- Preserve captured historical totals.
+- Return the newest bookings first.
+- Use booking ID as a deterministic secondary descending sort key.
+- Return an empty array when the user has no bookings.
+- Avoid exposing another user's records.
+- Avoid unnecessary N+1 database queries where practical.
+
+An administrator requesting this endpoint must receive only their own personal booking history.
+
+Do not create an all-users booking endpoint.
+
+## 10. Booking Cancellation
+
+POST /api/bookings/{id}/cancel
+
+Requirements:
+
+- Require authentication.
+- Locate the requested booking.
+- Verify that the authenticated user owns it.
+- Reject a cancellation requested by another user.
+- Reject a cancellation requested by an administrator who does not own it.
+- Reject nonexistent bookings.
+- Reject bookings that are already cancelled.
+- Reject cancellation when the event has started.
+- Reject cancellation when the event starts exactly at the current time.
+- Change the booking status to CANCELLED.
+- Restore exactly the original booked ticket quantity to available seats.
+- Preserve the booking ID.
+- Preserve the booking timestamp.
+- Preserve the historical total price.
+- Preserve the original user and event references.
+- Prevent integer overflow when restoring seats.
+- Never physically delete the booking record.
+- Never restore seats twice.
+
+The status change and seat restoration must occur within the same database transaction.
+
+## 11. Cancellation Locking Strategy
+
+The future GREEN implementation must use a consistent locking order to reduce deadlock risk.
+
+Recommended approach:
+
+1. Resolve the booking's event identifier without relying on stale mutable booking state.
+2. Acquire the associated event-row write lock.
+3. Load or refresh the booking using an appropriate locking strategy.
+4. Recheck booking existence, ownership and status.
+5. Evaluate event start time after acquiring the necessary locks.
+6. Validate that seat restoration cannot overflow.
+7. Change status to CANCELLED.
+8. Restore seats.
+9. Commit both changes atomically.
+
+Ensure previously loaded JPA entities cannot cause stale status checks after acquiring the lock.
+
+Do not use ordinary read-then-write logic without adequate transaction protection.
+
+The tests must establish that two simultaneous cancellation requests cannot restore the same tickets twice.
+
+## 12. API Error Contract
+
+Reuse existing centralized ProblemDetail responses.
+
+Expected status codes:
+
+- 201 Created: Successful ticket booking.
+- 200 OK: Successful booking history or cancellation.
+- 400 Bad Request: Invalid ticket quantity or malformed request.
+- 401 Unauthorized: Missing or invalid JWT.
+- 403 Forbidden: Authenticated caller attempts to cancel another user's booking.
+- 404 Not Found: Requested event or booking does not exist.
+- 409 Conflict: Insufficient seats, started event, duplicate cancellation, or an inventory or monetary state conflict.
+
+Define monetary overflow and seat restoration overflow responses consistently with the committed tests.
+
+Use safe, descriptive error messages.
+
+Do not expose SQL statements, stack traces, database internals or secrets.
+
+## 13. Required RED Tests
+
+Use meaningful integration tests with:
+
+- MockMvc.
+- Real Spring Security filter chain.
+- Genuine signed JWTs.
+- Real PostgreSQL through Testcontainers.
+- Existing Flyway migrations.
+- Existing JPA repositories.
+- Fixed or controllable UTC Clock.
+- Database assertions.
+- Independent transactions for concurrency tests.
+
+### A. Successful Booking
+
+Cover:
+
+- Valid booking returns HTTP 201.
+- Booking is persisted.
+- Correct authenticated user is stored.
+- Correct event reference is stored.
+- Correct ticket quantity is stored.
+- Correct total is calculated.
+- CONFIRMED status is stored.
+- Booking timestamp is recorded.
+- Available seats decrease by exactly the requested amount.
+- Booking all remaining seats succeeds.
+- Booking a free event succeeds.
+- Captured total remains unchanged after event price modification.
+
+### B. Invalid Booking Requests
+
+Cover:
+
+- Missing tickets field.
+- Zero tickets.
+- Negative tickets.
+- Fractional tickets.
+- Numeric overflow.
+- Malformed JSON.
+- Insufficient available seats.
+- Sold-out event.
+- Nonexistent event.
+- Past event.
+- Event starting exactly now.
+- Monetary total exceeding the schema's supported precision.
+
+Verify that invalid operations leave booking counts and seat availability unchanged.
+
+### C. Booking History
+
+Cover:
+
+- User receives their own bookings.
+- Other users' bookings are excluded.
+- Both confirmed and cancelled statuses are returned.
+- Past-event bookings remain visible.
+- Historical totals remain accurate.
+- Deterministic newest-first ordering.
+- No bookings returns an empty array.
+- An administrator receives only their personal history.
+
+### D. Successful Cancellation
+
+Cover:
+
+- Original owner can cancel before the event starts.
+- Status changes to CANCELLED.
+- Seats are restored exactly once.
+- The booking record is retained.
+- Historical total is retained.
+- Booking timestamp is retained.
+- Cancelled booking remains visible in personal history.
+
+### E. Invalid Cancellation
+
+Cover:
+
+- Nonexistent booking.
+- Cancellation by another user.
+- Cancellation by a non-owner administrator.
+- Cancellation after the event starts.
+- Cancellation exactly at event start.
+- Cancellation of an already cancelled booking.
+- Inventory overflow during restoration.
+
+Verify that rejected cancellations leave booking status and seat availability unchanged.
+
+### F. Authentication and Authorization
+
+Cover:
+
+- Missing JWT for booking.
+- Missing JWT for booking history.
+- Missing JWT for cancellation.
+- Invalid JWT rejection.
+- Valid USER access.
+- Valid ADMIN access to personal operations.
+- Malicious client-supplied user identity cannot override the JWT subject.
+- Client-supplied prices, totals or statuses cannot override server-calculated values.
+
+### G. Concurrency and Atomicity
+
+Cover:
+
+- Simultaneous requests cannot oversell an event.
+- Concurrent bookings succeed when inventory is sufficient.
+- Concurrent cancellation of the same booking restores seats only once.
+- Concurrent booking and cancellation preserve inventory consistency.
+- Concurrent booking and administrator seat addition do not lose updates.
+- A genuine failure during booking persistence rolls back the seat decrement.
+- A genuine failure during cancellation persistence rolls back seat restoration where practical.
+
+Use deterministic concurrency coordination.
+
+For rollback tests, use realistic, controlled test failures rather than weakening production constraints or introducing permanent test-only behavior.
+
+Prioritize essential business coverage over artificially increasing the number of tests.
+
+## 14. Existing Authentication Probe Compatibility
+
+The authentication suite contains test-only booking route probes.
+
+Inspect them before creating new integration tests.
+
+Ensure the new booking tests do not accidentally reach those probes.
+
+Missing production routes must result in genuine RED failures.
+
+During the future GREEN implementation, reconcile route mappings using minimal test infrastructure changes while preserving original authorization coverage.
+
+Do not introduce test probe endpoints into the production application.
+
+## 15. Genuine RED Workflow
+
+Write the tests before implementing production booking functionality.
+
+Execute the new focused suite.
+
+Record:
+
+- Commands executed.
+- Number of tests executed.
+- Passing tests.
+- Failing tests.
+- Errors.
+- Skipped tests.
+- Exact failure reasons.
+
+If requests fail because production endpoints are absent, explicitly report that limitation.
+
+Do not claim downstream booking rules, cancellation logic or concurrency have been verified when execution stopped at missing endpoints.
+
+Execute the full backend regression suite.
+
+All existing 154 tests must remain passing.
+
+Do not:
+
+- Implement production booking logic.
+- Create deliberately defective implementations.
+- Delete or disable tests.
+- Weaken existing assertions.
+- Fabricate results.
+- Modify Flyway V1.
+- Rewrite Git history.
+
+Stop after the genuine RED checkpoint.
+
+## 16. Future GREEN Architecture
+
+Use the existing feature package:
+
+com.eventcraft.booking
+
+Suggested components:
+
+- Existing Booking entity.
+- Existing BookingStatus enum.
+- Existing BookingRepository.
+- BookingController.
+- BookingService.
+- BookTicketsRequest.
+- BookingResponse.
+
+Extend existing event domain methods only when necessary to support safe inventory changes.
+
+Use constructor injection, focused transactional service methods and controlled entity state transitions.
+
+Reuse the existing event-row locking method and shared Clock.
+
+Avoid generic frameworks, excessive abstraction and unrelated refactoring.
+
+## 17. Database and Security Safety
+
+- Run automated tests against disposable PostgreSQL Testcontainers.
+- Never perform destructive tests on the development database.
+- Do not connect to Neon.
+- Do not launch the production profile.
+- Preserve Flyway V1.
+- Preserve Hibernate schema validation.
+- Keep Flyway clean disabled.
+- Preserve existing Docker volumes.
+- Never expose credentials or JWT signing secrets.
+- Keep security-sensitive authorization checks in the backend.
+
+If a genuine schema defect requires a new migration, explain it before modifying the schema.
+
+## 18. Git and AI Transparency
+
+Do not automatically commit or push.
+
+Preserve all existing Git history.
+
+Provide a suggested RED commit message with an accurate description of AI assistance and applicable trailers:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Update the README My AI Usage section truthfully.
+
+Preserve the original request where appropriate.
+
+The complete original conversation histories remain a mandatory assessment deliverable.
+
+Saved prompts alone are not sufficient.
+
+Do not fabricate or reconstruct conversation transcripts.
+
+## 19. Out of Scope
+
+Do not implement:
+
+- Production booking or cancellation logic.
+- Payment gateways.
+- QR-code tickets.
+- Email notifications.
+- Refund processing.
+- Seat-map selection.
+- WebSockets.
+- Redis.
+- Microservices.
+- Frontend features.
+- Deployment.
+- CI/CD.
+- Unnecessary architectural enhancements.
+
+## 20. Required RED Completion Report
+
+Report:
+
+1. Repository inspection and prerequisite commit verification.
+2. Proposed booking API contracts.
+3. Booking and cancellation transaction boundaries.
+4. Ownership and authorization policy.
+5. Locking and concurrency strategy.
+6. Monetary precision and overflow behavior.
+7. Tests created.
+8. Exact commands executed.
+9. Actual focused RED results.
+10. Exact failure reasons.
+11. Existing 154-test regression status.
+12. Authentication probe compatibility findings.
+13. Files created or modified.
+14. Unresolved issues or blockers.
+15. Suggested RED commit message with AI co-authorship.
+
+Complete only this RED checkpoint.
+
+Work efficiently.
+
+Do not proceed to GREEN until explicitly instructed.
+
+Begin with repository inspection.
