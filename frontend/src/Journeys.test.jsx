@@ -252,6 +252,16 @@ test('login rejects invalid credentials then restores destination with bearer au
   click('Log out')
   expect(sessionStorage.getItem('eventcraft')).toBeNull()
 })
+test('explicit logout leaves the protected route without saving a return destination', async () => {
+  respond = () => [200, [ticket]]
+  open('/bookings')
+  await loaded()
+  click('Log out')
+  await screen.findByRole('link', { name: 'Home' })
+  await waitFor(() => expect(location.pathname).toBe('/'))
+  expect(sessionStorage.getItem('eventcraft')).toBeNull()
+  expect(history.state?.usr?.from).toBeUndefined()
+})
 test('server 401 clears the active session', async () => {
   respond = () => [401, {}]
   open('/events')
