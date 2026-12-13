@@ -66,6 +66,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -179,9 +180,61 @@ class AuthenticationApiRedTest {
                 Arguments.of("missing name", "{\"email\":\"" + validEmail + "\",\"password\":\"" + PASSWORD + "\"}"),
                 Arguments.of("missing password", "{\"name\":\"Reader\",\"email\":\"" + validEmail + "\"}"),
                 Arguments.of("blank password", registrationBody("Reader", validEmail, "   ")),
+                Arguments.of("six supplementary characters", registrationBody("Reader", validEmail, "😀".repeat(6))),
+                Arguments.of("malformed JSON", "{"),
                 Arguments.of("password below minimum length", registrationBody("Reader", validEmail, "Short1!")),
                 Arguments.of("password above maximum length",
                         registrationBody("Reader", validEmail, "P".repeat(129))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("passwordsAtBcryptByteLimit")
+    void registrationAcceptsPasswordsAt72Utf8Bytes(String scenario, String password) throws Exception {
+        String email = uniqueEmail();
+
+        jsonPost("/api/auth/register", registrationBody("Boundary Reader", email, password))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
+
+        String passwordHash = jdbc.queryForObject(
+                "select password_hash from users where email = ?", String.class, email);
+        assertThat(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+                .matches(password, passwordHash)).isTrue();
+    }
+
+    static Stream<Arguments> passwordsAtBcryptByteLimit() {
+        return Stream.of(
+                Arguments.of("72 ASCII bytes", "a".repeat(72)),
+                Arguments.of("36 two-byte UTF-8 characters", "é".repeat(36)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("passwordsOverBcryptByteLimit")
+    void registrationRejectsPasswordsOver72Utf8Bytes(String scenario, String password) throws Exception {
+        long before = jdbc.queryForObject("select count(*) from users", Long.class);
+
+        jsonPost("/api/auth/register", registrationBody("Boundary Reader", uniqueEmail(), password))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(jdbc.queryForObject("select count(*) from users", Long.class)).isEqualTo(before);
+    }
+
+    static Stream<Arguments> passwordsOverBcryptByteLimit() {
+        return Stream.of(
+                Arguments.of("73 ASCII bytes", "a".repeat(73)),
+                Arguments.of("37 two-byte UTF-8 characters", "é".repeat(37)));
+    }
+
+    @Test
+    void oversizedLoginPasswordReturnsBadRequestInsteadOfServerError() throws Exception {
+        User user = createUser(uniqueEmail());
+
+        MvcResult result = jsonPost("/api/auth/login", loginBody(user.getEmail(), "é".repeat(37))).andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(result.getResponse().getContentAsString()).isNotBlank();
+        assertThat(objectMapper.readTree(result.getResponse().getContentAsString()).path("status").asInt())
+                .isEqualTo(400);
     }
 
     @Test
@@ -248,13 +301,13 @@ class AuthenticationApiRedTest {
 
     @Test
     void validJwtAuthenticatesUserOperationWithoutCreatingHttpSession() throws Exception {
-        String token = signedToken("user-123", "USER", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
+        String token = signedToken("123", "USER", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
 
         MvcResult result = mvc.perform(get("/api/bookings/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
-                .andExpect(jsonPath("$.subject").value("user-123"))
+                .andExpect(jsonPath("$.subject").value("123"))
                 .andReturn();
 
         assertThat(result.getRequest().getSession(false)).isNull();
@@ -269,6 +322,22 @@ class AuthenticationApiRedTest {
         assertThat(result.getResponse().getContentAsString()).isNotBlank();
         assertThat(objectMapper.readTree(result.getResponse().getContentAsString()).path("status").asInt())
                 .isEqualTo(401);
+    }
+
+    @Test
+    void corsPreflightAllowsOnlyConfiguredFrontendOrigins() throws Exception {
+        mvc.perform(options("/api/events")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"));
+
+        mvc.perform(options("/api/events")
+                        .header(HttpHeaders.ORIGIN, "https://untrusted.example.test")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
     }
 
     @ParameterizedTest(name = "rejects {0} bearer token")
@@ -287,24 +356,27 @@ class AuthenticationApiRedTest {
 
     static Stream<Arguments> invalidBearerTokens() throws Exception {
         Instant now = Instant.now();
-        String validUserToken = signedToken("user-123", "USER", TEST_ISSUER, now.plusSeconds(600), TEST_KEY);
+        String validUserToken = signedToken("123", "USER", TEST_ISSUER, now.plusSeconds(600), TEST_KEY);
         return Stream.of(
                 Arguments.of("malformed", "not-a-jwt"),
-                Arguments.of("expired", signedToken("user-123", "USER", TEST_ISSUER, now.minusSeconds(1), TEST_KEY)),
+                Arguments.of("unsupported role", signedToken("123", "OWNER", TEST_ISSUER, now.plusSeconds(600), TEST_KEY)),
+                Arguments.of("expired", signedToken("123", "USER", TEST_ISSUER, now.minusSeconds(1), TEST_KEY)),
                 Arguments.of("tampered role claim", tamperRole(validUserToken, "ADMIN")),
                 Arguments.of("incorrect signing key",
-                        signedToken("user-123", "USER", TEST_ISSUER, now.plusSeconds(600), OTHER_TEST_KEY)),
-                Arguments.of("unsigned", unsignedToken("user-123", "USER", TEST_ISSUER, now.plusSeconds(600))),
+                        signedToken("123", "USER", TEST_ISSUER, now.plusSeconds(600), OTHER_TEST_KEY)),
+                Arguments.of("unsigned", unsignedToken("123", "USER", TEST_ISSUER, now.plusSeconds(600))),
                 Arguments.of("incorrect issuer",
-                        signedToken("user-123", "USER", "https://wrong.example.test", now.plusSeconds(600), TEST_KEY)),
+                        signedToken("123", "USER", "https://wrong.example.test", now.plusSeconds(600), TEST_KEY)),
                 Arguments.of("incorrect audience", signedToken(
-                        "user-123", "USER", TEST_ISSUER, now.plusSeconds(600), TEST_KEY, "different-api")));
+                        "123", "USER", TEST_ISSUER, now.plusSeconds(600), TEST_KEY, "different-api")),
+                Arguments.of("non-numeric subject",
+                        signedToken("user-123", "USER", TEST_ISSUER, now.plusSeconds(600), TEST_KEY)));
     }
 
     @ParameterizedTest(name = "USER is denied {0} {1}")
     @MethodSource("administratorOperations")
     void ordinaryUserCannotAccessAdministratorOperation(String method, String path) throws Exception {
-        String token = signedToken("user-123", "USER", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
+        String token = signedToken("123", "USER", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
 
         performOperation(method, path, token)
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden())
@@ -314,7 +386,7 @@ class AuthenticationApiRedTest {
     @ParameterizedTest(name = "ADMIN can access {0} {1}")
     @MethodSource("administratorOperations")
     void administratorCanAccessAdministratorOperation(String method, String path) throws Exception {
-        String token = signedToken("admin-123", "ADMIN", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
+        String token = signedToken("456", "ADMIN", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
 
         performOperation(method, path, token)
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
@@ -331,7 +403,7 @@ class AuthenticationApiRedTest {
     @ParameterizedTest(name = "USER can access {0} {1}")
     @MethodSource("authenticatedUserOperations")
     void validUserCanAccessAuthenticatedOperations(String method, String path, int expectedStatus) throws Exception {
-        String token = signedToken("user-123", "USER", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
+        String token = signedToken("123", "USER", TEST_ISSUER, Instant.now().plusSeconds(600), TEST_KEY);
 
         performOperation(method, path, token)
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()

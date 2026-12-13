@@ -1,0 +1,586 @@
+# EVENTCRAFT — PHASE 4: AUTHENTICATION AND SECURITY — GREEN CHECKPOINT
+
+## Your Role
+
+Act as a senior Java software engineer, Spring Security architect, application security engineer, REST API designer, and disciplined Test-Driven Development practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Prioritize secure, correct, maintainable and pragmatic implementation. Avoid overengineering.
+
+Read and strictly follow AGENTS.md.
+
+## 1. Current Project Status
+
+Completed milestones:
+
+- Java 21 and Spring Boot 3.5.16 backend.
+- React, Vite and Tailwind CSS foundation.
+- PostgreSQL 17 Docker development database.
+- Isolated PostgreSQL Testcontainers testing environment.
+- Neon production database configuration.
+- Flyway V1 database migration.
+- User, Event and Booking entities.
+- Spring Data JPA repositories.
+- Feature-based package architecture.
+
+Verified prerequisite commits:
+
+- 3bf4723 — Java persistence GREEN.
+- 3ab5640 — Neon production database configuration.
+
+Actual authentication RED results:
+
+- 83 total backend tests executed.
+- 44 passed.
+- 39 failed.
+- Zero errors.
+- Zero skipped tests.
+- All original 42 tests passed.
+- 41 new authentication and administrator provisioning tests executed.
+- Two new tests passed and 39 failed.
+
+The current failures result from missing authentication functionality, default Spring Security behavior and missing administrator provisioning.
+
+Existing authentication test files:
+
+- AuthenticationApiRedTest.java
+- AdminBootstrapRedTest.java
+
+The RED checkpoint has been reviewed and approved.
+
+## 2. Current Objective
+
+Implement complete, secure authentication functionality required by the existing RED tests:
+
+- User registration.
+- User login.
+- BCrypt password hashing.
+- JWT issuance.
+- JWT validation.
+- Stateless authentication.
+- Role-based authorization.
+- Secure administrator provisioning.
+- Consistent API error responses.
+- Environment-specific security configuration.
+
+Complete the GREEN checkpoint without implementing event management, booking functionality or frontend pages.
+
+## 3. Mandatory Repository Inspection
+
+Before modifying files:
+
+- Read AGENTS.md and README.md.
+- Inspect Git status and recent commit history.
+- Verify that the authentication RED checkpoint is committed.
+- Read both authentication RED test files completely.
+- Inspect User.java, Role.java and UserRepository.java.
+- Inspect the existing Flyway migration.
+- Inspect pom.xml.
+- Inspect development, test and production configuration.
+- Inspect the existing production database validation mechanism.
+- Inspect existing Testcontainers infrastructure.
+
+If the RED commit is missing, stop and report it.
+
+Never display the contents of private environment files.
+
+Preserve all existing working infrastructure.
+
+## 4. Approved Security Architecture
+
+Use Spring Security's maintained authentication and JWT facilities wherever practical.
+
+Prefer:
+
+- Spring Security SecurityFilterChain.
+- Spring Security OAuth2 Resource Server support.
+- Nimbus JWT encoder and decoder, if compatible.
+- BCryptPasswordEncoder.
+- Jakarta Bean Validation.
+- Constructor dependency injection.
+- DTO-based API communication.
+- Centralized, consistent exception handling.
+
+Use Spring Boot dependency management wherever possible.
+
+Verify compatibility before adding dependencies.
+
+Do not implement cryptographic algorithms manually.
+
+Avoid unnecessary custom security frameworks.
+
+## 5. Password Security Correction
+
+The RED report proposed a password length of 12–128 characters.
+
+BCrypt has a maximum supported input of 72 bytes in commonly used implementations.
+
+The approved policy is:
+
+- Minimum 12 characters.
+- Maximum 72 UTF-8 bytes.
+- Reject blank passwords.
+- Do not trim or normalize passwords.
+- Never silently truncate passwords.
+- Never log passwords.
+- Use BCrypt with production cost factor 12.
+
+Inspect the committed tests for compatibility with this correction.
+
+If an existing test explicitly requires accepting passwords beyond BCrypt's safe limit, stop and explain the conflict before changing that test.
+
+If necessary, add focused failing boundary tests for the 72-byte restriction and multibyte Unicode passwords before implementing this validation.
+
+Preserve genuine test-first evidence for any additional requirements.
+
+Apply equivalent password-length safety to administrator provisioning.
+
+Ensure invalid or oversized login passwords cannot cause internal server errors.
+
+## 6. User Registration
+
+Implement:
+
+POST /api/auth/register
+
+This endpoint is publicly accessible.
+
+Request fields:
+
+- name
+- email
+- password
+
+Requirements:
+
+- Validate required fields.
+- Reject malformed requests.
+- Trim and validate the user's name.
+- Canonicalize email using the existing normalization policy.
+- Validate email format.
+- Apply the approved password policy.
+- Hash passwords before saving them.
+- Assign USER to every public registration.
+- Never trust role information supplied by the caller.
+- Prevent duplicate email registration.
+- Handle concurrent duplicate registration safely through the database unique constraint.
+- Return HTTP 409 for the relevant duplicate-email conflict.
+- Avoid treating unrelated database integrity failures as duplicate-email errors.
+- Return HTTP 201 for successful registration.
+
+Successful responses contain only:
+
+- id
+- name
+- email
+- role
+
+Never return the password or password hash.
+
+Use DTOs rather than serializing the User entity.
+
+Preserve the existing restriction against publicly exposing password hashes.
+
+## 7. User Login
+
+Implement:
+
+POST /api/auth/login
+
+This endpoint is publicly accessible.
+
+Request fields:
+
+- email
+- password
+
+Requirements:
+
+- Validate input.
+- Normalize email.
+- Locate the user by canonical email.
+- Securely verify the password against its stored BCrypt hash.
+- Return a signed JWT for valid credentials.
+- Return HTTP 401 for invalid credentials.
+- Use the same generic error response for unknown email and incorrect password.
+- Where practical, reduce observable timing differences between unknown-user and incorrect-password responses.
+- Never reveal sensitive account or credential information.
+- Never issue tokens for unsuccessful authentication.
+
+Successful response contract:
+
+- accessToken
+- tokenType: Bearer
+- expiresIn: 3600 by default
+- user: safe user representation containing id, name, email and role
+
+Match the committed tests and document the final response contract.
+
+## 8. JWT Configuration and Security
+
+Use HS256 with a securely generated external Base64-encoded signing key.
+
+Requirements:
+
+- Decode and validate the external key.
+- Require at least 256 bits of key material.
+- Reject malformed or inadequate keys.
+- Never hardcode a production signing secret.
+- Require valid configuration in deployed environments.
+- Explicitly restrict accepted signing algorithms.
+- Configure issuer and audience.
+- Validate issuer, audience, signature and expiration.
+- Require a valid numeric user ID as the subject.
+- Validate role claims against supported roles.
+- Include only necessary non-sensitive claims.
+- Use a configurable token lifetime with a default of 60 minutes.
+- Use an appropriate clock and bounded clock skew.
+- Reject malformed, unsigned, expired, incorrectly signed and tampered tokens.
+- Do not include password hashes or credentials in JWT claims.
+
+Use a dedicated synthetic signing key for automated tests only.
+
+Ensure no test-only secret can become a development or production fallback.
+
+Document the consequences of stateless role claims and token lifetime.
+
+Do not introduce refresh tokens or token revocation infrastructure during this phase.
+
+## 9. Stateless SecurityFilterChain
+
+Implement a clear, deny-by-default security configuration.
+
+Public application endpoints:
+
+- POST /api/auth/register
+- POST /api/auth/login
+
+Authenticated application endpoints:
+
+- GET /api/events
+- GET /api/events/search
+- POST /api/events/:id/book
+- GET /api/bookings/me
+- POST /api/bookings/:id/cancel
+
+Administrator-only endpoints:
+
+- POST /api/events
+- PUT /api/events/:id
+- DELETE /api/events/:id
+- POST /api/events/:id/add-seats
+
+Requirements:
+
+- Enforce authorization using the HTTP method and path.
+- Correctly map authenticated role claims to Spring Security authorities.
+- Return HTTP 401 for missing or invalid authentication.
+- Return HTTP 403 for insufficient privileges.
+- Disable unnecessary form login and HTTP Basic authentication.
+- Use stateless session management.
+- Do not persist authentication in an HTTP session.
+- Do not introduce broad permit-all rules.
+- Restrict any exposed actuator endpoints.
+- Explicitly document public health and development API-documentation exceptions, if necessary.
+
+If disabling CSRF for stateless bearer-token APIs, explain why it is appropriate for the selected authentication mechanism.
+
+Configure CORS using explicit, environment-configurable frontend origins.
+
+Do not allow unrestricted credentialed cross-origin requests.
+
+Preserve the test-only authorization probes.
+
+Do not introduce production probe endpoints or fake event functionality.
+
+## 10. Administrator Provisioning
+
+Implement the previously approved secure, opt-in administrator bootstrap mechanism.
+
+Requirements:
+
+- Disabled by default.
+- Explicit operator authorization through private configuration.
+- Require valid name, email and password when enabled.
+- Fail safely on incomplete or invalid enabled configuration.
+- Normalize the administrator email consistently.
+- Hash the administrator password with BCrypt.
+- Never log the password, password hash or JWT key.
+- Create an ADMIN account only when the configured email is absent.
+- Never elevate an existing USER.
+- Make repeated execution safe and idempotent.
+- Handle uniqueness conflicts without unsafe role changes.
+- Never create a public administrator registration endpoint.
+- Never hardcode administrator credentials.
+
+Use the existing package-private role construction mechanism appropriately.
+
+Do not expose unnecessary privilege-changing methods.
+
+Document how an operator can explicitly enable provisioning, verify it and subsequently disable it.
+
+## 11. Consistent API Error Handling
+
+Implement a consistent safe error contract using the committed tests as the primary contract.
+
+Prefer Spring ProblemDetail where appropriate.
+
+Handle:
+
+- Invalid JSON and malformed request bodies.
+- Request validation failures.
+- Duplicate email conflicts.
+- Incorrect login credentials.
+- Missing authentication.
+- Invalid JWTs.
+- Insufficient privileges.
+
+Ensure errors produced by the Spring Security filter chain use the same documented problem-response format as controller-level errors where applicable.
+
+Do not expose:
+
+- Stack traces.
+- SQL statements.
+- Database internals.
+- Raw exception messages containing secrets.
+- Passwords.
+- Password hashes.
+- Signing keys.
+
+Use narrowly scoped exception handling.
+
+Do not hide genuine implementation defects behind generic success responses.
+
+## 12. Environment Configuration
+
+Preserve all three database environments:
+
+- Development: Docker PostgreSQL.
+- Testing: Isolated PostgreSQL Testcontainers.
+- Production: Neon PostgreSQL.
+
+Introduce secure environment-variable configuration for:
+
+- JWT signing key.
+- JWT issuer.
+- JWT audience.
+- JWT expiration.
+- Allowed frontend origins.
+- Administrator bootstrap enablement.
+- Administrator bootstrap name.
+- Administrator bootstrap email.
+- Administrator bootstrap password.
+
+Choose consistent property names and document their exact environment-variable equivalents.
+
+Update tracked example files using placeholders only.
+
+Ensure the existing local launcher can pass required local security configuration without exposing secrets.
+
+Do not read or print private .env or .env.production values into the conversation.
+
+Do not connect to Neon.
+
+Do not launch the production profile.
+
+Do not modify Flyway V1.
+
+Ensure existing schema, persistence, smoke and production configuration tests remain isolated and functional.
+
+If the new required security configuration affects existing test contexts, add a shared test-only configuration without weakening their original assertions.
+
+## 13. Feature-Based Architecture
+
+Use a simple package structure consistent with the existing project.
+
+Suggested organization:
+
+com.eventcraft.auth
+- AuthController
+- AuthService
+- RegistrationRequest
+- LoginRequest
+- AuthenticationResponse
+- SafeUserResponse
+
+com.eventcraft.security
+- SecurityConfiguration
+- JwtService or equivalent focused JWT component
+- JWT configuration
+- Authentication and authorization error handling
+
+com.eventcraft.user
+- Existing User entity
+- Existing Role enum
+- Existing UserRepository
+- Narrowly scoped credential verification and administrator provisioning components, where appropriate
+
+Add classes only when responsibilities justify them.
+
+Avoid oversized services, unnecessary interfaces, generic factories and duplicated validation logic.
+
+Use readable constructors, meaningful names and focused methods.
+
+Do not expose persistence entities directly.
+
+## 14. TDD Integrity
+
+The committed authentication RED tests are the primary contract.
+
+Do not:
+
+- Delete or disable tests.
+- Skip failing tests.
+- Weaken assertions.
+- Modify expected outcomes merely to obtain passing results.
+- Hardcode production behavior around test fixtures.
+- Mock away real authentication or database behavior.
+- Substitute an in-memory database.
+- Fabricate results.
+- Rewrite Git history.
+
+If a legitimate test defect or security-related contract conflict is discovered, report it before changing the intended behavior.
+
+Implement the minimum complete, secure functionality required to satisfy the tests.
+
+Any necessary test infrastructure adjustments must preserve the original behavioral assertions.
+
+## 15. Verification
+
+First execute the focused authentication suites from backend:
+
+.\mvnw.cmd -B -ntp "-Dtest=AuthenticationApiRedTest,AdminBootstrapRedTest" test
+
+Expected baseline outcome:
+
+- All 41 existing authentication tests pass.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+
+Then execute:
+
+.\mvnw.cmd -B -ntp clean verify
+
+Expected baseline outcome:
+
+- 42 original tests pass.
+- 41 existing authentication tests pass.
+- At least 83 total tests pass.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+- Maven BUILD SUCCESS.
+
+Report actual counts, including any newly added legitimate security boundary tests.
+
+Inspect Surefire reports.
+
+Verify that the tests now reach their intended assertions for:
+
+- Registration.
+- Email normalization.
+- Concurrent duplicate registration.
+- Password hashing.
+- Login.
+- JWT signature and claims.
+- Expired and tampered JWT rejection.
+- Stateless authentication.
+- USER and ADMIN authorization.
+- Administrator provisioning.
+- Non-escalation.
+- Safe error responses.
+
+Do not report expected results as observed results.
+
+Run git diff --check.
+
+Verify secret files remain ignored and untracked.
+
+If local startup requires a new private JWT signing key, provide exact secure setup instructions for me rather than exposing or inventing production credentials.
+
+## 16. Documentation and AI Transparency
+
+Update README.md and relevant documentation with:
+
+- Authentication architecture.
+- Registration and login API contracts.
+- Password policy.
+- JWT configuration.
+- Role-based authorization matrix.
+- Administrator provisioning instructions.
+- Local development setup.
+- Security design decisions.
+- Actual test results.
+- Current limitations.
+- Accurate My AI Usage documentation.
+
+Preserve complete original AI conversation histories as required by Incubyte.
+
+A saved request is not a complete conversation transcript.
+
+Never fabricate, reconstruct or summarize the required original transcripts.
+
+Redact only credentials, personal information and local paths as permitted by the assessment.
+
+## 17. Out of Scope
+
+Do not implement:
+
+- Event management services or controllers.
+- Event search.
+- Ticket booking.
+- Booking cancellation.
+- Frontend authentication pages.
+- Payment integration.
+- Email verification.
+- Social login.
+- Refresh tokens.
+- Microservices.
+- Deployment.
+- Unnecessary architectural enhancements.
+
+Do not make unrelated changes.
+
+## 18. Git Policy
+
+Do not automatically commit or push.
+
+Preserve the original authentication RED commit.
+
+Provide a suggested GREEN commit message with accurate descriptions of AI assistance and applicable co-author trailers:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+## 19. Required GREEN Completion Report
+
+Report:
+
+1. Repository inspection findings.
+2. Confirmation that the RED commit exists.
+3. Files created and modified.
+4. Final authentication architecture.
+5. Registration and login API contracts.
+6. Password hashing and length validation.
+7. JWT signing and validation implementation.
+8. SecurityFilterChain and authorization configuration.
+9. Administrator provisioning behavior.
+10. API error response format.
+11. Required local environment variables and secure configuration instructions.
+12. Actual focused authentication test results.
+13. Actual full Maven verification results.
+14. RED-to-GREEN comparison.
+15. Any added security boundary tests.
+16. Database and environment isolation verification.
+17. Warnings, limitations and unresolved issues.
+18. Documentation and AI usage updates.
+19. Suggested GREEN commit message.
+20. Confirmation that no out-of-scope business functionality was added.
+
+Stop after completing the GREEN checkpoint.
+
+Do not proceed to event management until explicitly instructed.
+
+Begin with repository inspection and implement the authentication functionality carefully and efficiently.

@@ -96,6 +96,15 @@
                         <excludedEnvironmentVariable>SPRING_FLYWAY_URL</excludedEnvironmentVariable>
                         <excludedEnvironmentVariable>SPRING_FLYWAY_USER</excludedEnvironmentVariable>
                         <excludedEnvironmentVariable>SPRING_FLYWAY_PASSWORD</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_SECURITY_JWT_SIGNING_KEY</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_SECURITY_JWT_ISSUER</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_SECURITY_JWT_AUDIENCE</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_SECURITY_JWT_ACCESS_TOKEN_TTL_SECONDS</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_SECURITY_CORS_ALLOWED_ORIGINS</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_ADMIN_BOOTSTRAP_ENABLED</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_ADMIN_BOOTSTRAP_NAME</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_ADMIN_BOOTSTRAP_EMAIL</excludedEnvironmentVariable>
+                        <excludedEnvironmentVariable>EVENTCRAFT_ADMIN_BOOTSTRAP_PASSWORD</excludedEnvironmentVariable>
                     </excludedEnvironmentVariables>
                 </configuration>
             </plugin>

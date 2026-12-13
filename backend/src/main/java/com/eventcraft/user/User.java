@@ -14,6 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Entity
 @Table(name = "users")
@@ -53,6 +54,10 @@ public class User {
         this.email = email.strip().toLowerCase(Locale.ROOT);
         this.passwordHash = passwordHash;
         this.role = role;
+    }
+
+    boolean matchesPassword(String password, PasswordEncoder passwordEncoder) {
+        return passwordEncoder.matches(password, passwordHash);
     }
 
     @PrePersist

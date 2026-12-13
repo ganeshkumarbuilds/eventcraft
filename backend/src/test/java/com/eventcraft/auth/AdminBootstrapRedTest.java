@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(properties = {
         "eventcraft.admin.bootstrap.enabled=true",
+        "eventcraft.admin.bootstrap.name=Bootstrap Administrator",
         "eventcraft.admin.bootstrap.email=bootstrap-admin@example.test",
         "eventcraft.admin.bootstrap.password=RedCheckpointOnlyPassword123!"
 })
@@ -96,6 +97,14 @@ class AdminBootstrapRedTest {
     }
 
     @Test
+    void enabledBootstrapRejectsOversizedUnicodePassword() {
+        Map<String, Object> properties = bootstrapProperties(BOOTSTRAP_EMAIL);
+        properties.put("eventcraft.admin.bootstrap.password", "é".repeat(37));
+        assertThatThrownBy(() -> startProvisioningContext(properties))
+                .hasStackTraceContaining("eventcraft.admin.bootstrap.password");
+    }
+
+    @Test
     void explicitlyEnabledBootstrapFailsWhenRequiredCredentialsAreIncomplete() {
         Map<String, Object> properties = bootstrapProperties(BOOTSTRAP_EMAIL);
         properties.remove("eventcraft.admin.bootstrap.password");
@@ -110,6 +119,7 @@ class AdminBootstrapRedTest {
         properties.put("spring.datasource.username", postgres.getUsername());
         properties.put("spring.datasource.password", postgres.getPassword());
         properties.put("eventcraft.admin.bootstrap.enabled", true);
+        properties.put("eventcraft.admin.bootstrap.name", "Bootstrap Administrator");
         properties.put("eventcraft.admin.bootstrap.email", email);
         properties.put("eventcraft.admin.bootstrap.password", BOOTSTRAP_PASSWORD);
         properties.put("spring.main.web-application-type", WebApplicationType.NONE.name().toLowerCase());

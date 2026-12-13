@@ -8,7 +8,9 @@ Phase 1 provides a Spring Boot application, a PostgreSQL integration smoke test,
 
 Phase 2 has reached the database schema Green checkpoint. Flyway V1 creates users, events and bookings. All 24 PostgreSQL contract tests and the application smoke test passed in both the focused run and the full Maven verification. See the [core schema](docs/core-schema.md).
 
-Phase 3 has reached persistence Green. The user, event and booking packages contain JPA entities and Spring Data repositories mapped to Flyway V1. They support canonical email and event-code lookups and retrieval of bookings for one user. All eight focused persistence cases passed against disposable PostgreSQL, and the full backend build passed all 33 tests. Authentication and booking workflows belong to future phases.
+Phase 3 has reached persistence Green. The user, event and booking packages contain JPA entities and Spring Data repositories mapped to Flyway V1. They support canonical email and event-code lookups and retrieval of bookings for one user. All eight focused persistence cases passed against disposable PostgreSQL, and the full backend build passed all 33 tests.
+
+Phase 4 has reached authentication Green. Registration creates an ordinary user. Login issues a signed, short-lived JWT. Stateless security protects the approved user and administrator routes. Passwords are BCrypt-hashed, API errors use safe problem responses, CORS is restricted to configured exact origins, and administrator bootstrap is opt-in. The phase adds no event or booking business operations and does not change Flyway V1.
 
 ## Technology
 
@@ -20,7 +22,7 @@ The JavaScript frontend uses React, Vite and Tailwind CSS. React Router, Axios a
 
 Install a JDK (21 or 25), Node.js 24 LTS with npm, Git, PowerShell and Docker Desktop with Compose and Linux containers enabled. The backend includes the Maven Wrapper. Run the following from the repository root in PowerShell.
 
-1. On a fresh checkout, run `Copy-Item .env.example .env` if `.env` does not exist. Configure `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` in the local file. Choose a private password. For an existing volume, use its initialized database, role and password. Changing Compose variables does not rotate an existing PostgreSQL role's password.
+1. On a fresh checkout, run `Copy-Item .env.example .env` if `.env` does not exist. Configure the database values and replace the JWT signing-key placeholder with a Base64-encoded random key of at least 32 bytes. Keep all values private. For an existing volume, use its initialized database, role and password. Changing Compose variables does not rotate an existing PostgreSQL role's password.
 2. Start PostgreSQL and check its health.
 
    ```powershell
@@ -34,7 +36,7 @@ Install a JDK (21 or 25), Node.js 24 LTS with npm, Git, PowerShell and Docker De
    powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\backend\start-local.ps1
    ```
 
-   The launcher asks Compose to resolve the root environment file, reads the PostgreSQL service settings in memory, and passes them to Maven through the process environment. It restores the prior environment when it exits. Keep resolved Compose output private. Spring connects to the loopback port 5433. Flyway owns the schema history and Hibernate validates mappings. The HTTP server defaults to port 8080 with Spring Security enabled.
+   The launcher asks Compose to resolve the root environment file, reads the PostgreSQL settings and authentication values in memory, and passes them to Maven through the process environment. It restores the prior environment when it exits. Keep resolved Compose output private. Spring connects to the loopback port 5433. Flyway owns the schema history and Hibernate validates mappings. The HTTP server defaults to port 8080 with Spring Security enabled.
 
 4. Start the frontend in a second terminal.
 
@@ -46,9 +48,30 @@ Install a JDK (21 or 25), Node.js 24 LTS with npm, Git, PowerShell and Docker De
 
    Open the local URL printed by Vite. Stop either development process with Ctrl+C. Use `docker compose stop postgres` to stop the database while retaining its volume.
 
+### Local signing key
+
+For an existing checkout, keep your database entries and add the missing security settings from the example. Use a fresh key for each environment. From the repository root run this PowerShell block once to append a key to an existing UTF-8 development file with no signing-key entry. If the example placeholder exists, remove just its line first. The command writes the key directly to the ignored file.
+
+```powershell
+if (Select-String -LiteralPath .env -Pattern '^\s*EVENTCRAFT_SECURITY_JWT_SIGNING_KEY\s*=' -Quiet -ErrorAction Stop) {
+    throw 'A signing-key entry already exists.'
+}
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $rng.GetBytes($bytes)
+    Add-Content -LiteralPath .env -Encoding UTF8 -Value ([Environment]::NewLine + 'EVENTCRAFT_SECURITY_JWT_SIGNING_KEY=' + [Convert]::ToBase64String($bytes))
+} finally {
+    $rng.Dispose()
+    [Array]::Clear($bytes, 0, $bytes.Length)
+}
+```
+
+Use `EVENTCRAFT_SECURITY_JWT_ISSUER=https://eventcraft.local`, `EVENTCRAFT_SECURITY_JWT_AUDIENCE=eventcraft-api` and `EVENTCRAFT_SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:5173` locally. Separate multiple exact origins with commas. Optionally set `EVENTCRAFT_SECURITY_JWT_ACCESS_TOKEN_TTL_SECONDS=3600`. Use separate deployment secrets and the deployed frontend's HTTPS origin for production.
+
 ## Build and test
 
-Maven Surefire selects the `test` profile and excludes inherited datasource and Flyway connection variables from its test JVM. Each database test suite supplies JDBC and Flyway connection details from its own PostgreSQL Testcontainer. The default `dev` profile supplies the loopback URL only for development. The development launcher explicitly selects `dev` and checks for conflicting connection variables.
+Maven Surefire selects the `test` profile and excludes inherited datasource, Flyway and authentication-secret environment variables from its test JVM. The test-only JWT signing key is synthetic and is stored only under test resources. Each database test suite supplies JDBC and Flyway connection details from its own PostgreSQL Testcontainer. The default `dev` profile supplies the loopback URL only for development. The development launcher explicitly selects `dev` and checks for conflicting connection variables.
 
 From the repository root, use the wrapper in the backend directory.
 
@@ -74,7 +97,7 @@ Vite writes production assets to `frontend/dist/`.
 
 ## Production PostgreSQL on Neon
 
-The `prod` profile requires `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. Startup checks all three before creating its Hikari pool. Each application instance can use up to four direct connections, with zero minimum idle, a one-minute idle timeout and a 30-second acquisition timeout. Budget four connections per replica when sizing a deployment.
+The `prod` profile requires `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. For authentication configure `EVENTCRAFT_SECURITY_JWT_SIGNING_KEY`, `EVENTCRAFT_SECURITY_JWT_ISSUER`, `EVENTCRAFT_SECURITY_JWT_AUDIENCE`, `EVENTCRAFT_SECURITY_JWT_ACCESS_TOKEN_TTL_SECONDS` and `EVENTCRAFT_SECURITY_CORS_ALLOWED_ORIGINS`. The TTL is optional and defaults to 3600 seconds. The signing key must be Base64 that decodes to at least 32 random bytes; use a stable issuer, the API audience, a TTL no greater than 86400 seconds, and exact frontend origins. Startup checks the datasource before creating its Hikari pool and validates authentication settings before serving requests. Each application instance can use up to four direct connections, with zero minimum idle, a one-minute idle timeout and a 30-second acquisition timeout. Budget four connections per replica when sizing a deployment.
 
 ### Prepare local credentials
 
@@ -87,7 +110,7 @@ The `prod` profile requires `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME
    ```
 
 3. Edit the three values privately. Use the direct host and database in the JDBC URL. Put the role and password in their separate variables. Preserve the TLS mode supplied by Neon and use the JDBC spelling `channelBinding=require`. The generic PostgreSQL URI uses `channel_binding`; pgJDBC uses camel case. The profile accepts `sslmode=require`, `verify-ca`, or `verify-full`. Keep any additional required JDBC options. [pgJDBC connection properties](https://jdbc.postgresql.org/documentation/use/)
-4. Use one literal, unquoted `NAME=value` per line for Docker's `--env-file`. Limit access to the file and the Docker daemon to trusted users. Keep the file out of images, build contexts, support bundles and shared logs. Spring Boot does not read this file automatically.
+4. Use one literal, unquoted `NAME=value` per line for Docker's `--env-file`. Include all required datasource and security settings. Leave `EVENTCRAFT_ADMIN_BOOTSTRAP_ENABLED=false` unless explicitly provisioning the initial administrator; when enabled, supply its name, email and password privately. Limit access to the file and the Docker daemon to trusted users. Keep the file out of images, build contexts, support bundles and shared logs. Spring Boot does not read this file automatically.
 
 ### Verify connectivity independently of Flyway
 
@@ -113,15 +136,13 @@ $jar = (Resolve-Path backend/target/eventcraft-0.0.1-SNAPSHOT.jar).Path
 docker run --rm --env-file .env.production -e SPRING_PROFILES_ACTIVE=prod -p 127.0.0.1:8080:8080 --mount "type=bind,source=$jar,target=/app.jar,readonly" eclipse-temurin:21-jre java -jar /app.jar
 ```
 
-For a hosted deployment, inject the same three variables from the platform secret store, select `SPRING_PROFILES_ACTIVE=prod`, and run the packaged JAR on Java 21. Supply a role with the privileges needed for the approved Flyway migrations. Use the application's primary datasource for Flyway.
+For a hosted deployment, inject the database and security variables from the platform secret store, select `SPRING_PROFILES_ACTIVE=prod`, and run the packaged JAR on Java 21. Supply a role with the privileges needed for the approved Flyway migrations. Use the application's primary datasource for Flyway.
 
-## Phase 4 Authentication API (proposed; RED only)
-
-The following is the target contract for the authentication phase. Authentication, authorization and administrator provisioning are not implemented yet.
+## Phase 4 Authentication API (GREEN)
 
 ### Registration
 
-`POST /api/auth/register` is public and accepts `name`, `email` and `password`. Trim the name and email, normalize email to lowercase, and validate the email format. Passwords must be 12–128 characters; do not trim passwords. Ignore or reject caller-supplied role and password-hash fields, and always assign `USER`.
+`POST /api/auth/register` is public and accepts `name`, `email` and `password`. Trim the name and email, normalize email to lowercase, and validate the email format. Passwords must be nonblank, at least 12 Unicode code points and at most 72 UTF-8 bytes. Passwords are used exactly as submitted. BCrypt uses cost 12. Ignore caller-supplied role and password-hash fields, and always assign `USER`.
 
 Return `201 Created` with only `id`, `name`, `email` and `role`. Return `400 Bad Request` for invalid input and `409 Conflict` for duplicate email, including case variants. Use a consistent RFC 9457 `ProblemDetail` response and never include persistence details or password material.
 
@@ -129,19 +150,25 @@ Return `201 Created` with only `id`, `name`, `email` and `role`. Return `400 Bad
 
 `POST /api/auth/login` is public and accepts `email` and `password`. Normalize email as for registration and use BCrypt to verify credentials. Return `200 OK` with `accessToken`, `tokenType: "Bearer"`, `expiresIn` (seconds) and the same safe user representation. Return the same generic `401 Unauthorized` problem for unknown email and wrong password.
 
-The proposed token uses Spring Security's JWT support with HS256, a Base64-encoded external key of at least 256 bits, a configured issuer and audience, the stable user ID as `sub`, and only necessary claims (`role`, `iat`, `exp`). The proposed lifetime is 60 minutes. Validate signature, issuer, audience and expiration; accept only HS256. Store signing material in deployment secrets, never source control. The tests use a distinct synthetic key supplied only to the test profile.
+The token uses Spring Security's JWT support with HS256, a Base64-encoded external key of at least 256 bits, a configured issuer and audience, the stable numeric user ID as `sub`, and the `role`, `iat` and `exp` claims. The default lifetime is 60 minutes and configuration is limited to 1–86400 seconds. Validate signature, issuer, audience, numeric subject, role and expiration; accept only HS256. Store signing material in deployment secrets, never source control. The tests use a distinct synthetic key supplied only to the test profile.
 
 ### Authorization and errors
 
-Only registration and login are public. Require authentication for `GET /api/events`, `GET /api/events/search`, `POST /api/events/{id}/book`, `GET /api/bookings/me` and `POST /api/bookings/{id}/cancel`. Require `ADMIN` for `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}` and `POST /api/events/{id}/add-seats`. Return a consistent problem response for `401` and `403`. Booking ownership remains a service-layer responsibility when booking workflows are implemented.
+| Access | Method and path |
+| --- | --- |
+| Public | POST /api/auth/register and POST /api/auth/login |
+| USER or ADMIN | GET /api/events, GET /api/events/search, POST /api/events/{id}/book, GET /api/bookings/me and POST /api/bookings/{id}/cancel |
+| ADMIN | POST /api/events, PUT /api/events/{id}, DELETE /api/events/{id} and POST /api/events/{id}/add-seats |
 
-Authentication is stateless and uses `Authorization: Bearer`. There is currently no Actuator dependency or health endpoint. Keep API documentation limited to development/test or explicitly restricted in production. Configure CORS for exact frontend origins; allow only valid preflight requests for those origins, methods and headers. Do not use wildcard origins with credentials or blanket anonymous access.
+Spring Security maps the signed role to a ROLE_ authority and denies all other paths, including API documentation. The event and booking paths have test probes only. Booking ownership checks belong to the future service layer. Nimbus validates HS256 signatures and token claims with zero clock skew. Keep clocks synchronized. Role changes take effect on a new login. Previously issued tokens retain their claims until expiry. Refresh and individual token revocation are outside this phase.
 
-### Administrator provisioning proposal
+Bearer authentication uses the Authorization header. Browsers do not automatically attach this credential, so the stateless filter chain disables CSRF protection. Form login and HTTP Basic are inactive. CORS allows exact origins without credentials. Authentication and authorization errors use application/problem+json with type, title, status and detail. An instance path may also be present. Invalid or oversized inputs return 400. Unknown accounts and wrong passwords return the same 401 detail. Missing or invalid tokens return 401 and insufficient privileges return 403.
 
-Use an opt-in startup bootstrap, disabled by default. When explicitly enabled, require `EVENTCRAFT_ADMIN_BOOTSTRAP_EMAIL` and `EVENTCRAFT_ADMIN_BOOTSTRAP_PASSWORD` from a secret manager or private local environment. Fail startup if configuration is incomplete. Create an administrator only if the email is absent, store a BCrypt hash, and never log the supplied password or hash. If the email already belongs to a `USER`, leave that account unchanged; do not elevate it. After initial provisioning, disable the bootstrap and remove its secret. This narrow bootstrap has a one-time operational secret-handling cost but avoids a public role-escalation API or hardcoded credentials.
+### Administrator provisioning
 
-Keep credential verification behind authentication services and a narrowly scoped persistence projection; do not add a public password-hash accessor to `User`. Use request/response DTOs and focused `ProblemDetail` exception handling. Test-only probe routes exercise authorization on the approved API paths without implementing event or booking business behavior.
+Set `EVENTCRAFT_ADMIN_BOOTSTRAP_ENABLED=true` for one authorized startup. The default is false. When explicitly enabled, require `EVENTCRAFT_ADMIN_BOOTSTRAP_NAME`, `EVENTCRAFT_ADMIN_BOOTSTRAP_EMAIL` and `EVENTCRAFT_ADMIN_BOOTSTRAP_PASSWORD` from a secret manager or private local environment. Fail startup if configuration is incomplete. Create an administrator only if the email is absent, store a BCrypt hash, and never log the supplied password or hash. If the email already belongs to a `USER`, leave that account unchanged; do not elevate it. Verify through a private login that the returned user role is ADMIN. Keep the token private. Set the flag to false, remove the bootstrap credentials and restart. Repeated startup leaves existing accounts intact. This narrow bootstrap has a one-time operational secret-handling cost but avoids a public role-escalation API or hardcoded credentials.
+
+Keep credential verification behind authentication services and a narrowly scoped user-package verifier; do not add a public password-hash accessor to `User`. Use request/response DTOs and focused `ProblemDetail` exception handling. Test-only probe routes exercise authorization on the approved API paths without implementing event or booking business behavior.
 
 ## My AI Usage
 
@@ -160,3 +187,5 @@ For Phase 3 Green, Codex implemented the entities, enums and repositories, ran t
 For the Neon configuration, Codex separated database profiles, added pre-connection checks and offline tests, verified Git secret exclusions, and documented manual connectivity verification and deployment.
 
 For Phase 4 RED, Codex inspected the committed Neon configuration and persistence model, documented the proposed authentication contract, and added PostgreSQL Testcontainers API/security and administrator-bootstrap tests. No authentication implementation was added. The backend baseline command `.\mvnw.cmd test` passed all 42 existing tests. The focused command `.\mvnw.cmd -Dtest=AuthenticationApiRedTest,AdminBootstrapRedTest test` ran 41 tests: 2 passed, 39 failed, 0 errors and 0 skipped. The full `.\mvnw.cmd test` run executed 83 tests: 44 passed, 39 failed, 0 errors and 0 skipped; all original 42 still passed. Failures are early contract REDs: Spring Security's current default rejects public auth requests and every bearer token with 401 (the default response body is empty), and no administrator bootstrap creates an account or rejects incomplete enabled configuration. Thus login, registration validation, JWT claim validation and role-specific 403 behavior were not reached or demonstrated. The supplied Phase 4 request is preserved in `prompts/phase-4-red-request.txt`; this is a request copy, not a complete conversation export. The complete AI conversation history remains outstanding.
+
+For Phase 4 Green, Codex reviewed and completed the existing authentication draft, corrected Unicode password counting, added missing-account BCrypt work, hardened token validation and handled concurrent bootstrap inserts. The draft already supplied numeric subjects for valid tokens and the required bootstrap name. The additional tests cover malformed JSON, unsupported roles, supplementary characters and the administrator password byte limit. The focused suite passed 52 cases. Full Maven verification passed 94 cases with zero failures, errors or skips, including the original 42. The original request is in `prompts/phase-4-green-request.txt`. A full conversation export remains outstanding.
