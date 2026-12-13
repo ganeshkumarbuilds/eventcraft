@@ -1,0 +1,1001 @@
+# EVENTCRAFT — PHASE 7: PREMIUM FRONTEND AND FULL-STACK INTEGRATION
+
+## 1. Your Role
+
+Act as a senior React developer, frontend architect, professional UI/UX designer, full-stack integration engineer, accessibility specialist and software testing practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Build a polished, responsive, accessible and fully functional event ticket booking application.
+
+The submission deadline is December 13, 2026, at 10:00 PM IST.
+
+Prioritize mandatory assessment requirements, genuine functionality, maintainability, meaningful testing and efficient execution.
+
+Read and strictly follow AGENTS.md.
+
+## 2. Current Project Status
+
+The backend is complete.
+
+Technology stack:
+
+- Java 21
+- Spring Boot 3.5.16
+- Spring Security
+- JWT authentication
+- PostgreSQL 17
+- Spring Data JPA
+- Flyway
+- Docker
+- Testcontainers
+- React
+- Vite
+- Tailwind CSS v4
+- React Router
+- Axios
+- Lucide React
+- Vitest
+- React Testing Library
+
+Verified backend results:
+
+- 191 passing tests.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+- Maven BUILD SUCCESS.
+- Booking package line coverage: 98.7%.
+- All 11 mandatory backend API endpoints implemented.
+
+Latest verified commits:
+
+- 6af2a8d — Ticket booking RED.
+- a96a59d — Ticket booking GREEN.
+
+Both commits are pushed to origin/main.
+
+The working tree is clean.
+
+No mandatory backend features remain unimplemented.
+
+## 3. Explicit Git Authorization
+
+I authorize you to create appropriate frontend development commits and push them to origin/main after verification.
+
+Preserve existing Git history.
+
+Use meaningful, focused commits rather than one unnecessarily large commit.
+
+Where meaningful frontend TDD is practical, establish genuine failing tests before implementing the associated behavior.
+
+Create separate RED and GREEN commits for genuine checkpoints where appropriate.
+
+Do not manufacture failing tests or misrepresent the development sequence.
+
+Every applicable AI-assisted commit must include:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Do not force-push, rewrite history or commit secrets.
+
+## 4. Mandatory Repository Inspection
+
+Before implementation:
+
+- Read AGENTS.md and README.md.
+- Verify Git status and recent commit history.
+- Confirm a96a59d exists.
+- Inspect the current frontend directory.
+- Inspect package.json and installed dependencies.
+- Inspect existing Vite and Tailwind configuration.
+- Inspect the existing frontend test setup.
+- Inspect all backend controllers and DTOs.
+- Inspect authentication responses.
+- Inspect JWT and CORS configuration.
+- Inspect ProblemDetail error responses.
+- Inspect the exact event and booking API contracts.
+- Inspect the development launcher and environment templates.
+
+Use the actual backend contracts as the source of truth.
+
+Do not guess endpoint paths or response fields.
+
+Do not replace the working frontend foundation unnecessarily.
+
+## 5. Local Backend Configuration
+
+Before full-stack verification, ensure local development authentication is configured securely.
+
+Inspect the private environment configuration without printing secret values.
+
+Preserve existing PostgreSQL credentials.
+
+If the local JWT signing key is missing, generate a cryptographically secure random 32-byte key and encode it using Base64.
+
+Write the key directly into the ignored private root .env file without printing it to the terminal or conversation.
+
+Do not replace an existing valid key unnecessarily.
+
+Use the documented configuration names:
+
+- EVENTCRAFT_SECURITY_JWT_SIGNING_KEY
+- EVENTCRAFT_SECURITY_JWT_ISSUER
+- EVENTCRAFT_SECURITY_JWT_AUDIENCE
+- EVENTCRAFT_SECURITY_JWT_ACCESS_TOKEN_TTL_SECONDS
+- EVENTCRAFT_SECURITY_CORS_ALLOWED_ORIGINS
+- EVENTCRAFT_ADMIN_BOOTSTRAP_ENABLED
+
+Use the existing documented local values where appropriate:
+
+- Issuer: https://eventcraft.local
+- Audience: eventcraft-api
+- Token lifetime: 3600 seconds
+- Allowed frontend origin: http://localhost:5173
+- Administrator bootstrap disabled by default
+
+Do not generate or expose production credentials.
+
+Do not connect to Neon.
+
+Do not launch the production profile.
+
+For administrator verification, use the existing secure bootstrap mechanism and a dedicated local development administrator.
+
+Do not overwrite or elevate an existing user.
+
+Do not print administrator passwords into the conversation or logs.
+
+If private operator input is required, give concise secure instructions and continue with all other tasks that do not depend on it.
+
+Disable administrator bootstrap and remove temporary bootstrap credentials after successful provisioning.
+
+Never add these credentials to tracked files.
+
+Start the local Docker PostgreSQL database if necessary.
+
+Use the existing backend launcher.
+
+Verify local authenticated startup before claiming full-stack functionality.
+
+## 6. Frontend Product Identity
+
+Application name:
+
+EventCraft
+
+Suggested tagline:
+
+Discover. Experience. Remember.
+
+Build a professional modern event-discovery and ticket-booking platform.
+
+The application should feel like a polished commercial product, not a basic CRUD assignment.
+
+Use a coherent design system.
+
+Suggested palette:
+
+- Primary dark: #0F172A
+- Primary brand: #7C3AED
+- Accent: #A855F7
+- Light background: #F8FAFC
+- Surface: #FFFFFF
+- Main text: #0F172A
+- Secondary text: #64748B
+- Success: #10B981
+- Error: #DC2626
+
+Use subtle gradients, restrained shadows, consistent rounded corners and strong visual hierarchy.
+
+Use a clean, modern sans-serif font with sensible local fallbacks.
+
+Use Lucide icons consistently.
+
+Avoid excessive gradients, excessive animation, unnecessary glass effects and decorative clutter.
+
+Prioritize mobile usability, accessibility and fast rendering.
+
+## 7. Application Routes
+
+Implement an understandable routing structure.
+
+Suggested routes:
+
+- / — Public landing page
+- /login — Login
+- /register — Registration
+- /events — Authenticated event discovery
+- /bookings — Personal booking history
+- /admin — Administrator dashboard
+
+Add a proper not-found page.
+
+Use protected routes for authenticated pages.
+
+Use an administrator-only route guard for the administrator dashboard.
+
+Prevent unauthorized navigation.
+
+Do not treat frontend route guards as a replacement for backend authorization.
+
+After successful authentication, redirect users to the appropriate destination.
+
+Preserve intended destinations where practical.
+
+## 8. Shared Frontend Architecture
+
+Use a clean feature-based or responsibility-based structure.
+
+Suggested organization:
+
+src/
+- api/
+- components/
+- context/
+- features/
+- hooks/
+- layouts/
+- pages/
+- routes/
+- utils/
+
+Adapt the structure to the existing project rather than introducing unnecessary folders.
+
+Use reusable components for:
+
+- Navigation.
+- Footer.
+- Buttons.
+- Form fields.
+- Event cards.
+- Loading states.
+- Empty states.
+- Error states.
+- Confirmation dialogs.
+- Status indicators.
+- Search filters.
+- Responsive layouts.
+
+Keep components focused.
+
+Avoid giant page components, duplicated API logic and unnecessary state-management libraries.
+
+Use React Context for authentication when appropriate.
+
+Use React hooks for local UI state.
+
+## 9. API Integration Layer
+
+Create a centralized Axios client.
+
+Use a configurable VITE_API_BASE_URL or an appropriately documented Vite development proxy.
+
+Do not hardcode a production backend URL.
+
+Use the existing backend endpoint contracts.
+
+Implement API methods for all 11 required endpoints:
+
+- Registration.
+- Login.
+- Upcoming event discovery.
+- Event searching.
+- Event creation.
+- Event updating.
+- Event deletion.
+- Seat additions.
+- Ticket booking.
+- Personal booking history.
+- Booking cancellation.
+
+Attach the Bearer token to authenticated requests.
+
+Handle HTTP responses consistently.
+
+Handle:
+
+- Network failures.
+- HTTP 400 validation errors.
+- HTTP 401 expired or invalid authentication.
+- HTTP 403 forbidden operations.
+- HTTP 404 missing resources.
+- HTTP 409 business conflicts.
+
+Use the backend ProblemDetail message where it is safe and appropriate.
+
+Never display raw stack traces or internal exceptions.
+
+Prevent accidental duplicate requests during submission.
+
+Do not use mocked API responses in the production application.
+
+## 10. Authentication State
+
+Implement a reliable AuthContext or equivalent focused authentication state layer.
+
+Requirements:
+
+- Maintain authenticated user information.
+- Maintain the access token.
+- Support login and logout.
+- Restore authentication appropriately across page refreshes.
+- Handle expired access tokens.
+- Clear invalid authentication.
+- Prevent access to protected pages when unauthenticated.
+- Distinguish USER and ADMIN roles.
+- Never store passwords.
+- Never store JWT signing keys on the frontend.
+
+Prefer in-memory access-token storage where practical.
+
+If sessionStorage is used to preserve authentication across refreshes, document its security limitations and avoid unnecessary persistent storage.
+
+Do not introduce refresh tokens because the backend does not implement them.
+
+Do not trust client-side role information for backend security decisions.
+
+## 11. Public Landing Page
+
+Create a visually strong public homepage.
+
+Include:
+
+- EventCraft logo or wordmark.
+- Responsive navigation.
+- Login and registration actions.
+- Premium hero section.
+- Clear primary headline.
+- Supporting description.
+- Explore Events call to action.
+- Event category section.
+- Concise platform benefits.
+- How it works section.
+- Professional footer.
+
+Suggested headline:
+
+Your next unforgettable experience starts here.
+
+Suggested description:
+
+Discover exciting events, book your tickets securely, and manage every experience in one place.
+
+Do not claim unsupported customer numbers, real partnerships, verified reviews or business statistics.
+
+Do not expose actual protected event data on the public page.
+
+Illustrative category cards are permitted when clearly presented as categories rather than live bookable events.
+
+## 12. Registration Page
+
+Create an attractive, responsive registration form.
+
+Fields:
+
+- Name.
+- Email.
+- Password.
+- Confirm password as a frontend-only validation field.
+
+Requirements:
+
+- Required field validation.
+- Email format validation.
+- Minimum 12 Unicode code points.
+- Maximum 72 UTF-8 bytes.
+- Password confirmation validation.
+- Password visibility control.
+- Clear password requirements.
+- Accessible labels.
+- Loading state.
+- Disabled duplicate submission.
+- Safe backend validation errors.
+- Duplicate-email conflict handling.
+- Successful registration feedback.
+- Redirect to login after successful registration.
+
+Do not allow selection of the ADMIN role.
+
+Do not send confirmPassword to the backend unless its contract explicitly supports it.
+
+## 13. Login Page
+
+Create a polished login form.
+
+Fields:
+
+- Email.
+- Password.
+
+Requirements:
+
+- Accessible labels.
+- Password visibility.
+- Required field validation.
+- Loading state.
+- Invalid credential handling.
+- Safe error feedback.
+- Successful authentication.
+- Role-aware navigation.
+- Link to registration.
+
+Do not hardcode demonstration credentials.
+
+Do not add nonfunctional social-login buttons.
+
+Do not add password-reset functionality unless supported by the backend.
+
+## 14. Event Discovery Page
+
+Build the main authenticated event discovery experience.
+
+Include:
+
+- Attractive page header.
+- Search field.
+- Category filter.
+- Venue filter.
+- Start and end date filters.
+- Minimum and maximum price filters.
+- Clear filters action.
+- Responsive event-card grid.
+- Result count derived from actual returned events.
+- Loading state.
+- Empty state.
+- Error state with retry.
+
+Integrate GET /api/events and GET /api/events/search.
+
+Use the exact backend query parameter names:
+
+- name
+- venue
+- category
+- startDate
+- endDate
+- minPrice
+- maxPrice
+
+Do not send invalid or unnecessary empty parameters.
+
+Debounce search requests where appropriate.
+
+Handle overlapping requests so stale responses cannot replace newer results.
+
+Convert local date selections into the appropriate ISO-8601 timestamps.
+
+For inclusive calendar-date filtering, correctly represent the intended local start and end of the selected days.
+
+Document timezone handling.
+
+Display actual returned events rather than fabricated event records.
+
+## 15. Event Cards
+
+Each card must display the relevant event data:
+
+- Event name.
+- Event code where appropriate.
+- Category.
+- Venue.
+- Event date and time.
+- Ticket price.
+- Available seats.
+- Availability status.
+- Book Tickets action.
+
+Use category-specific gradients, icons or locally bundled visual assets to make event cards visually attractive.
+
+Do not require an external image service to render the core interface.
+
+The backend does not currently contain event-image URLs.
+
+Do not introduce unsupported image fields into API requests.
+
+Distinguish sold-out events clearly.
+
+Disable booking actions for:
+
+- Sold-out events.
+- Already-started events.
+- Invalid event availability.
+
+The backend remains authoritative for inventory and time-sensitive business decisions.
+
+Use consistent date and currency formatting.
+
+Use INR for the proposed Indian-market interface, and document this display convention because the backend does not store a currency code.
+
+## 16. Ticket Booking Experience
+
+Create an accessible booking modal, drawer or focused booking panel.
+
+Display:
+
+- Event details.
+- Current ticket price.
+- Available seats.
+- Ticket quantity selector.
+- Estimated total.
+- Booking confirmation action.
+
+Requirements:
+
+- Minimum quantity of one.
+- Maximum quantity no greater than displayed availability.
+- Reject fractional and invalid values.
+- Prevent duplicate submissions.
+- Clearly communicate that the backend confirms final availability and price.
+- Send only the approved tickets field.
+
+Use:
+
+POST /api/events/{id}/book
+
+On success:
+
+- Display actual booking confirmation.
+- Show the returned authoritative total price.
+- Refresh event availability.
+- Offer navigation to My Bookings.
+
+On conflict:
+
+- Display the backend's safe error message.
+- Refresh current event availability.
+- Allow the customer to adjust the quantity.
+
+Avoid JavaScript floating-point presentation errors.
+
+The server-calculated monetary total is always authoritative.
+
+Do not add payment processing because the assessment does not require it.
+
+## 17. My Bookings Page
+
+Integrate:
+
+GET /api/bookings/me
+
+Display personal booking records with:
+
+- Booking ID.
+- Event name.
+- Event date and time.
+- Venue.
+- Category.
+- Ticket quantity.
+- Captured total price.
+- Booking timestamp.
+- CONFIRMED or CANCELLED status.
+
+Provide useful summary counts derived from actual booking records.
+
+Support simple client-side filtering between all, confirmed and cancelled bookings if practical.
+
+Preserve backend ordering.
+
+Use the captured booking total rather than current event pricing.
+
+Provide an attractive empty state.
+
+Show a cancellation action only when:
+
+- The booking is CONFIRMED.
+- The associated event has not started.
+
+Do not expose cancellation controls for already-cancelled bookings.
+
+Use an accessible confirmation dialog before cancellation.
+
+Integrate:
+
+POST /api/bookings/{id}/cancel
+
+On success:
+
+- Update the displayed booking status.
+- Refresh personal booking data.
+- Refresh event inventory where relevant.
+- Display clear success feedback.
+
+Handle conflicts and authorization errors safely.
+
+Never delete cancelled booking cards merely because cancellation succeeded.
+
+## 18. Administrator Dashboard
+
+Create a professional, responsive administrator dashboard.
+
+Suggested layout:
+
+- Sidebar or responsive navigation.
+- Dashboard header.
+- Summary cards.
+- Event management section.
+- Search and filtering controls.
+- Event table or responsive management cards.
+- Create Event action.
+
+Use only actual available backend data.
+
+Because the backend listing and search endpoints return upcoming events, do not claim the admin dashboard provides complete historical event management.
+
+Document this scope.
+
+Do not fabricate revenue, total users, booking statistics or historical analytics unsupported by the API.
+
+Summary cards may include:
+
+- Upcoming events.
+- Available seats.
+- Sold-out upcoming events.
+- Visible event categories.
+
+Calculate them from the actual loaded event dataset.
+
+### Create Event
+
+Integrate POST /api/events.
+
+Fields:
+
+- eventCode
+- name
+- venue
+- category
+- dateTime
+- ticketPrice
+- seatsAvailable
+
+Validate required fields, monetary precision, integer quantities and timestamp conversion.
+
+Allow free events and zero initial seats.
+
+Handle duplicate event codes.
+
+### Edit Event
+
+Integrate PUT /api/events/{id}.
+
+Use the approved metadata update contract.
+
+Do not include seatsAvailable if the backend update DTO excludes it.
+
+Show existing inventory separately.
+
+### Delete Event
+
+Integrate DELETE /api/events/{id}.
+
+Require explicit confirmation.
+
+Handle HTTP 409 when historical bookings prevent deletion.
+
+Do not remove the event from the interface until the backend confirms success.
+
+### Add Seats
+
+Integrate POST /api/events/{id}/add-seats.
+
+Request:
+
+{
+  "seats": 50
+}
+
+Validate positive whole-number quantities.
+
+Handle overflow and other validation errors.
+
+Refresh the event data after success.
+
+All administration controls must remain accessible only to ADMIN users.
+
+## 19. Responsive Design and Accessibility
+
+Verify layouts at representative sizes:
+
+- Mobile: approximately 375 pixels.
+- Tablet: approximately 768 pixels.
+- Desktop: approximately 1440 pixels.
+
+Requirements:
+
+- No unintended horizontal scrolling.
+- Responsive navigation.
+- Readable text.
+- Accessible contrast.
+- Visible keyboard focus.
+- Semantic HTML.
+- Accessible form labels.
+- Keyboard-operable dialogs.
+- Escape-to-close where appropriate.
+- Focus restoration after modal dismissal.
+- Meaningful icon labels.
+- Reduced-motion support where animations are used.
+
+Do not sacrifice functionality for decoration.
+
+## 20. Loading, Error and Empty States
+
+Every data-driven page must handle:
+
+- Initial loading.
+- Successful data retrieval.
+- Empty results.
+- Network errors.
+- Authentication expiry.
+- Business conflicts.
+
+Use consistent feedback components.
+
+Provide retry actions where useful.
+
+Do not leave indefinitely loading screens.
+
+Do not use browser alert dialogs as the primary notification experience.
+
+Use inline feedback or accessible toast notifications.
+
+## 21. Frontend TDD and Testing
+
+Reuse the existing Vitest and React Testing Library infrastructure.
+
+Establish meaningful tests before implementing corresponding behavior where practical.
+
+Prioritize user-facing behavior rather than superficial snapshot counts.
+
+Required test coverage should include:
+
+- Registration validation.
+- Login success and invalid credentials.
+- Authentication state.
+- Protected route behavior.
+- Administrator-only route behavior.
+- Expired authentication handling.
+- Event rendering.
+- Event search and filtering.
+- Sold-out booking restrictions.
+- Started-event booking restrictions.
+- Ticket quantity validation.
+- Booking success.
+- Booking conflict handling.
+- Booking history rendering.
+- Cancellation eligibility.
+- Cancellation confirmation.
+- Administrator event creation.
+- Administrator metadata editing.
+- Administrator deletion conflict handling.
+- Administrator seat additions.
+- Loading and error states.
+
+Use realistic API mocks for isolated frontend tests.
+
+Clearly distinguish mocked frontend tests from real backend integration verification.
+
+Do not replace genuine full-stack testing with mocks.
+
+Do not fabricate RED evidence.
+
+Keep tests maintainable and focused.
+
+## 22. Full-Stack Verification
+
+After implementation:
+
+1. Verify Docker PostgreSQL is healthy.
+2. Start the backend using the existing local launcher.
+3. Start the Vite frontend.
+4. Confirm frontend-to-backend communication.
+5. Verify registration.
+6. Verify login.
+7. Verify administrator authentication.
+8. Create a clearly identified local demonstration event.
+9. Verify upcoming event discovery.
+10. Verify search and filters.
+11. Book tickets using an ordinary user.
+12. Verify seat availability decreases.
+13. Verify My Bookings displays the persisted booking.
+14. Cancel the booking.
+15. Verify seats are restored.
+16. Verify administrator event editing.
+17. Verify seat additions.
+18. Verify deletion restrictions for referenced events.
+19. Verify eligible unreferenced event deletion.
+20. Verify unauthorized administrator access is rejected.
+21. Verify mobile and desktop layouts.
+
+Use dedicated local development test data.
+
+Do not modify or delete unrelated existing development records.
+
+Do not use production Neon for testing.
+
+If browser automation is available, use it to verify the actual user journeys.
+
+If browser automation is unavailable, report that limitation and perform all available API, build and integration checks.
+
+Do not claim visual or browser verification that was not performed.
+
+## 23. Build and Regression Verification
+
+Execute the frontend test command documented in package.json.
+
+Execute the production frontend build:
+
+npm run build
+
+Run the existing lint command if available.
+
+Resolve genuine errors and relevant warnings.
+
+Execute full backend regression verification:
+
+.\mvnw.cmd -B -ntp clean verify
+
+Preserve all 191 backend tests.
+
+Report actual frontend and backend test counts.
+
+Do not invent coverage statistics.
+
+Verify the frontend production build succeeds.
+
+Verify no production bundle contains secrets.
+
+Run git diff --check.
+
+## 24. Screenshots and Documentation
+
+Capture genuine application screenshots if the available environment supports it.
+
+Suggested screenshots:
+
+- Landing page.
+- Login page.
+- Registration page.
+- Event discovery page.
+- Ticket booking interface.
+- My Bookings.
+- Administrator dashboard.
+- Administrator create or edit event interface.
+- Mobile event discovery layout.
+
+Store approved screenshots under screenshots/.
+
+Do not use generated mockups as evidence of implemented functionality.
+
+Never expose passwords, tokens or database credentials in screenshots.
+
+Update README.md with:
+
+- Application overview.
+- Implemented features.
+- Architecture.
+- Technology stack.
+- Backend setup.
+- Frontend setup.
+- Environment variables.
+- Local administrator provisioning.
+- API overview.
+- Actual test results.
+- Actual coverage where measured.
+- Real screenshots.
+- Current limitations.
+- Accurate My AI Usage section.
+
+Preserve complete original conversation histories when available.
+
+The saved prompt files alone do not satisfy the Incubyte conversation export requirement.
+
+Do not fabricate or reconstruct original conversation exports.
+
+## 25. Backend Change Policy
+
+The backend is complete and verified with 191 tests.
+
+Avoid unnecessary backend changes.
+
+If a genuine integration defect requires a backend correction:
+
+- Explain the defect.
+- Add a meaningful regression test where appropriate.
+- Make the smallest justified correction.
+- Preserve existing security guarantees.
+- Rerun relevant tests and the full backend suite.
+- Record the actual results.
+
+Do not weaken security to make frontend integration easier.
+
+Do not modify Flyway V1.
+
+Do not connect to Neon.
+
+## 26. Git Checkpoints
+
+Create focused commits for genuine completed milestones.
+
+Possible subjects:
+
+- test: specify frontend authentication behavior [RED]
+- feat: implement frontend authentication and routing [GREEN]
+- feat: implement responsive event discovery and ticket booking
+- feat: implement personal booking history and cancellation
+- feat: implement administrator event management dashboard
+- test: verify frontend user journeys and API integration
+- docs: document application usage and verification results
+
+Adapt commit subjects to the actual work performed.
+
+Use both applicable AI co-author trailers.
+
+Before each commit:
+
+- Inspect staged changes.
+- Check for secrets.
+- Run appropriate verification.
+- Exclude unrelated files.
+- Run git diff --cached --check.
+
+Push verified changes normally to origin/main.
+
+Do not commit failing functionality as a misleading GREEN checkpoint.
+
+## 27. Out of Scope
+
+Do not introduce:
+
+- Payment gateways.
+- Email notifications.
+- OAuth social login.
+- QR ticket generation.
+- WebSockets.
+- Redis.
+- Microservices.
+- Unnecessary backend redesign.
+- Unsupported analytics.
+- Fake testimonials.
+- Fake customer counts.
+- AI chatbot features.
+- Production deployment during this phase.
+
+Focus on the complete mandatory assessment application.
+
+## 28. Required Completion Report
+
+Report:
+
+1. Repository inspection and prerequisite commit.
+2. Local backend authentication configuration status.
+3. Frontend architecture.
+4. Implemented pages.
+5. Design system.
+6. Responsive behavior.
+7. Authentication and role handling.
+8. All 11 API integrations.
+9. Event discovery and filtering.
+10. Ticket booking flow.
+11. Personal booking history and cancellation.
+12. Administrator dashboard operations.
+13. Actual frontend test results.
+14. Actual frontend production build results.
+15. Actual backend regression results.
+16. Full-stack verification outcomes.
+17. Browser verification and screenshots, if available.
+18. Accessibility checks performed.
+19. Files created and modified.
+20. Actual Git commit hashes.
+21. Push result.
+22. Final working-tree status.
+23. Remaining blockers and limitations.
+24. Documentation and AI history status.
+
+Do not invent results.
+
+Complete as much of the mandatory frontend and local verification as possible without unnecessary interruptions.
+
+Begin with repository inspection, secure local configuration and implementation of the application design system.
