@@ -1,10 +1,14 @@
 # EventCraft
 
-EventCraft is an event ticket booking project for the Incubyte Software Craftsperson Apprenticeship assessment. Its objectives are to develop a maintainable application, demonstrate genuine test-driven development, and keep an auditable history of AI assistance.
+EventCraft lets people discover upcoming events, book tickets, review their history and cancel before the event starts. Administrators manage upcoming events and inventory. This repository contains the React client and Spring Boot API for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+![EventCraft landing page](screenshots/landing.png)
+
+[Local setup](#local-setup-on-windows) · [Frontend guide](#frontend-guide) · [Verification](#phase-7-verification) · [AI assistance](#my-ai-usage)
 
 ## Current status
 
-Phase 1 provides a Spring Boot application, a PostgreSQL integration smoke test, and a React shell displaying the project name. Ticketing workflows are scheduled for later phases.
+Phase 1 established a Spring Boot application, a PostgreSQL integration smoke test and a React shell.
 
 Phase 2 has reached the database schema Green checkpoint. Flyway V1 creates users, events and bookings. All 24 PostgreSQL contract tests and the application smoke test passed in both the focused run and the full Maven verification. See the [core schema](docs/core-schema.md).
 
@@ -20,7 +24,27 @@ Phase 6 implements ticket booking, personal history and owner-only cancellation.
 
 The Java 21 backend uses Maven, Spring MVC, Spring Security with OAuth2 resource server and JWT libraries, Spring Data JPA, Hibernate, Jakarta Validation, Flyway, PostgreSQL and springdoc OpenAPI. JUnit Jupiter, Mockito, MockMvc, Testcontainers and JaCoCo support backend testing.
 
-The JavaScript frontend uses React, Vite and Tailwind CSS. React Router, Axios and Lucide React are available for later features. Vitest runs component tests with jsdom and React Testing Library.
+The JavaScript frontend uses React, Vite, Tailwind CSS v4, React Router, Axios and Lucide React. Vitest runs component tests with jsdom and React Testing Library.
+
+## Frontend guide
+
+Phase 7 integrates all eleven endpoints. Pages live in `frontend/src`. `App.jsx` defines the routes, `Layout.jsx` handles navigation and role guards, and `Session.jsx` provides authentication context. `api.js` centralizes requests, timeouts, Bearer headers and ProblemDetail handling. Shared form, feedback, dialog and request helpers live in `common.jsx`.
+
+| Route | Access and behavior |
+| --- | --- |
+| `/` | Public introduction and illustrative categories. Selecting a category preserves the filter through login. |
+| `/register`, `/login` | Register an ordinary account, then log in. Password confirmation stays in the browser. |
+| `/events` | Signed-in customers and administrators can filter by name, venue, exact category, local date range and price. Choose a quantity and confirm the server's returned total. |
+| `/bookings` | Review personal history in server order, filter by status and cancel eligible reservations after confirmation. |
+| `/admin` | Administrators can create events, edit metadata, increase capacity or confirm deletion. Counts cover the loaded upcoming events only. Booking history prevents deletion. |
+
+Vite uses `http://localhost:5173` with a strict port. It forwards `/api` to `http://127.0.0.1:8080`. For a different API, set `VITE_API_BASE_URL` to its public base **including** `/api` before starting Vite or building. Vite embeds these values in client code. Never put credentials or signing keys in them. A host serving the built app needs SPA history fallback to `index.html` and either a same-origin API proxy or an independently configured API with the exact allowed frontend origin.
+
+The client stores the access token, user summary and expiry in tab-scoped sessionStorage to survive refresh. Same-origin JavaScript can read that storage, so an XSS vulnerability could expose the token. Logout, expiry and authenticated 401 responses clear the session. With storage unavailable, sign-in lasts only in memory. There is no token refresh. Spring Security and booking ownership checks remain authoritative.
+
+Dates display in the browser's timezone. Admin forms convert local timestamps to ISO instants. Search includes both local calendar days from midnight through 23:59:59.999999, using the local offset at each boundary. Pending searches are debounced and replaced requests are aborted. INR is a display convention because the API has no currency field. Estimates use integer paise and the receipt uses the stored server total. Use a modern browser supporting JSON reviver source text for exact large decimals.
+
+The API lists upcoming events only. Past events disappear from management but remain in booking history. Availability refreshes after operations and can change before confirmation. There is no checkout or payment collection. The [concert photograph](https://images.unsplash.com/photo-1506157786151-b8491531f063?w=1800&q=85) is bundled locally under the [Unsplash license](https://unsplash.com/license).
 
 ## Local setup on Windows
 
@@ -248,7 +272,30 @@ Each operation below runs in one transaction. Both acquire the event write lock 
 
 The tests coordinate simultaneous HTTP requests with a barrier and bounded waits. Two rollback cases add a deferred foreign key only in the disposable database to force a commit failure, then remove it. Flyway V1 stays unchanged.
 
+## Phase 7 verification
+
+| Check | Recorded result |
+| --- | --- |
+| `npm.cmd test` in frontend | 20 passed across two Vitest files. The journey tests use a mocked Axios adapter. |
+| `npm.cmd run build` in frontend | Vite production build succeeded. No lint script is configured. |
+| `.\mvnw.cmd -B -ntp clean verify` in backend | 191 passed, zero failures, errors or skips, using PostgreSQL Testcontainers. |
+| JaCoCo line coverage | 467/501 overall (93.2%) and 76/77 for booking (98.7%). Frontend coverage was not measured. |
+
+Chrome exercised the running Vite client, development API and local PostgreSQL using dedicated review records. The journey registered and signed in a customer, confirmed the administrator route redirect and API 403 for that customer, then signed in a separately provisioned administrator. Bootstrap was disabled and temporary fields removed before the development restart.
+
+The administrator created a demo event. Searching with all seven filters returned it. Booking two tickets at ₹499.95 returned ₹999.90 and changed availability from 30 to 28. The booking persisted across reload. Cancellation restored 30 seats. The administrator changed the venue and added five seats. The referenced event could not be deleted. A separate unreferenced event was deleted. Dedicated local records remain in development only. The first administrator login check ran too early to confirm provisioning. The retry used a fresh random identity. A count after verification found two local review administrators. Their temporary credentials were discarded. Provision a separate account using the instructions above for interactive use.
+
+The browser check compared document and viewport widths at 375, 768 and 1440 pixels and verified Escape dismissal and focus return for the ticket dialog. These checks are not a full accessibility audit. Screenshots below came from that run, before final copy and keyboard navigation refinements.
+
+| Account | Discovery | Management |
+| --- | --- | --- |
+| [Registration](screenshots/registration.png) | [Desktop events](screenshots/events.png) | [Admin dashboard](screenshots/admin.png) |
+| [Login](screenshots/login.png) | [Mobile events](screenshots/mobile-events.png) | [Event creation](screenshots/create-event.png) |
+| [Personal history](screenshots/bookings.png) | [Booking dialog](screenshots/booking.png) | [Landing page](screenshots/landing.png) |
+
 ## My AI Usage
+
+For Phase 7, Codex inspected the backend contracts, configured local development authentication, wrote the frontend tests and implemented the React UI and API client. The original smoke test passed and 16 new tests failed against the shell. After implementation, a redirect race surfaced in the login test. Fixing it brought the suite to 17 passes. Three additional regression cases cover duplicate submission, registration conflict and large decimal totals. Codex ran the build and backend verification, used temporary Playwright tooling for local Chrome checks, captured screenshots and updated this guide. The original [Phase 7 request](prompts/phase-7-request.txt) is a partial record. The complete original conversation exports remain outstanding.
 
 Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
 
