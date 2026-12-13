@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.event.EventApiRedTest
+-------------------------------------------------------------------------------
+Tests run: 60, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.95 s -- in com.eventcraft.event.EventApiRedTest

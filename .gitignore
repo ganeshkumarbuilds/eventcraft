@@ -5,6 +5,10 @@
 !.env.example
 !.env.production.example
 
+# Private conversation review drafts and local submission bundles
+/prompts/private-review/
+/*.bundle
+
 # Java and Maven
 target/
 *.class

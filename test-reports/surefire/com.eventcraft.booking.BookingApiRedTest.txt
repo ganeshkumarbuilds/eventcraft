@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.booking.BookingApiRedTest
+-------------------------------------------------------------------------------
+Tests run: 37, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.80 s -- in com.eventcraft.booking.BookingApiRedTest

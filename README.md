@@ -4,7 +4,11 @@ EventCraft lets people discover upcoming events, book tickets, review their hist
 
 ![EventCraft landing page](screenshots/landing.png)
 
-[Local setup](#local-setup-on-windows) · [Frontend guide](#frontend-guide) · [Verification](#phase-7-verification) · [AI assistance](#my-ai-usage)
+[Local setup](#local-setup-on-windows) | [Frontend guide](#frontend-guide) | [API](#phase-4-authentication-api-green) | [Test reports](test-reports/README.md) | [Requirements and audit](docs/requirements-traceability.md) | [My AI Usage](#my-ai-usage)
+
+## Verification at a glance
+
+A clean clone of application commit `8fcdd34` passed **191 backend tests** and **20 frontend tests**. The Vite production build succeeded. JaCoCo measured **93.2% backend line coverage**. [Reproduce these results](test-reports/README.md) without a root environment file, production credentials or a persistent development database. Docker is required for the PostgreSQL tests. The [local browser walkthrough](#phase-7-verification) records a separate integration run.
 
 ## Current status
 
@@ -48,6 +52,15 @@ The API lists upcoming events only. Past events disappear from management but re
 
 ## Local setup on Windows
 
+Start from a fresh checkout in PowerShell. Skip this block if already in the repository.
+
+```powershell
+git clone https://github.com/ganeshkumarbuilds/eventcraft.git
+cd eventcraft
+```
+
+Use free ports 5433 (PostgreSQL), 8080 (API) and 5173 (Vite). The first build needs network access for dependencies and container images. The production profile is unnecessary for local development.
+
 Install a JDK (21 or 25), Node.js 24 LTS with npm, Git, PowerShell and Docker Desktop with Compose and Linux containers enabled. The backend includes the Maven Wrapper. Run the following from the repository root in PowerShell.
 
 1. On a fresh checkout, run `Copy-Item .env.example .env` if `.env` does not exist. Configure the database values and replace the JWT signing-key placeholder with a Base64-encoded random key of at least 32 bytes. Keep all values private. For an existing volume, use its initialized database, role and password. Changing Compose variables does not rotate an existing PostgreSQL role's password.
@@ -75,6 +88,10 @@ Install a JDK (21 or 25), Node.js 24 LTS with npm, Git, PowerShell and Docker De
    ```
 
    Open the local URL printed by Vite. Stop either development process with Ctrl+C. Use `docker compose stop postgres` to stop the database while retaining its volume.
+
+### First booking on a new database
+
+The database starts empty. Registration creates a USER account. For event creation, follow [administrator provisioning](#administrator-provisioning) with a distinct email and restart with bootstrap disabled. Sign in as that administrator, create a future event with a unique code and at least one seat, then log out. Sign in as the customer, open Discover and book a ticket. Check My bookings, cancel before the start time and return to Discover to confirm the updated availability.
 
 ### Local signing key
 
@@ -110,7 +127,7 @@ cd backend
 .\mvnw.cmd clean verify
 ```
 
-The integration test starts a disposable PostgreSQL 17 container on a dynamically assigned port. Docker must be available. Spring Boot obtains test connection details from the container, so the suite can run without the root environment file or the development database. A successful verify produces a JAR in `backend/target/`, Surefire output in `target/surefire-reports/` and a JaCoCo report in `target/site/jacoco/` relative to the backend.
+Integration tests start disposable PostgreSQL 17 containers on dynamically assigned ports. Docker must be available. Spring Boot obtains test connection details from the container, so the suite can run without the root environment file or the development database. A successful verify produces a JAR in `backend/target/`, Surefire output in `target/surefire-reports/` and a JaCoCo report in `target/site/jacoco/` relative to the backend.
 
 From a second terminal at the repository root, run the frontend checks.
 
@@ -295,15 +312,15 @@ The browser check compared document and viewport widths at 375, 768 and 1440 pix
 
 ## My AI Usage
 
-For Phase 7, Codex inspected the backend contracts, configured local development authentication, wrote the frontend tests and implemented the React UI and API client. The original smoke test passed and 16 new tests failed against the shell. After implementation, a redirect race surfaced in the login test. Fixing it brought the suite to 17 passes. Three additional regression cases cover duplicate submission, registration conflict and large decimal totals. Codex ran the build and backend verification, used temporary Playwright tooling for local Chrome checks, captured screenshots and updated this guide. The original [Phase 7 request](prompts/phase-7-request.txt) is a partial record. The complete original conversation exports remain outstanding.
+The project history credits Codex and ChatGPT. The phase notes below describe documented Codex work. ChatGPT is credited in the commit trailers. The author still needs to verify its specific contributions against the original conversations. Saved request files in **prompts/** are partial evidence. Complete histories require author review and inclusion before submission.
 
-Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
+### Assistance by phase
 
-Personal reflections are reserved for the project author.
+Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`.
 
 For Phase 2 Red, Codex drafted the schema proposal, wrote and ran the PostgreSQL contract tests, and checked the existing smoke test. The original request is preserved in `prompts/phase-2-request.txt`.
 
-For schema Green, Codex implemented Flyway V1, ran the existing tests, applied the migration through the local launcher and verified the development schema and volume. The original request is saved in `prompts/phase-2-green-request.txt`. A full conversation export remains outstanding.
+For schema Green, Codex implemented Flyway V1, ran the existing tests, applied the migration through the local launcher and verified the development schema and volume. The original request is saved in `prompts/phase-2-green-request.txt`.
 
 For Phase 3 Red, Codex wrote the JPA persistence tests and ran the backend suite. The Phase 3 brief is preserved in `prompts/phase-3-request.txt`.
 
@@ -313,12 +330,20 @@ For the Neon configuration, Codex separated database profiles, added pre-connect
 
 For Phase 4 RED, Codex inspected the committed Neon configuration and persistence model, documented the proposed authentication contract, and added PostgreSQL Testcontainers API/security and administrator-bootstrap tests. No authentication implementation was added. The backend baseline command `.\mvnw.cmd test` passed all 42 existing tests. The focused command `.\mvnw.cmd -Dtest=AuthenticationApiRedTest,AdminBootstrapRedTest test` ran 41 tests: 2 passed, 39 failed, 0 errors and 0 skipped. The full `.\mvnw.cmd test` run executed 83 tests: 44 passed, 39 failed, 0 errors and 0 skipped; all original 42 still passed. Failures are early contract REDs: Spring Security's current default rejects public auth requests and every bearer token with 401 (the default response body is empty), and no administrator bootstrap creates an account or rejects incomplete enabled configuration. Thus login, registration validation, JWT claim validation and role-specific 403 behavior were not reached or demonstrated. The supplied Phase 4 request is preserved in `prompts/phase-4-red-request.txt`; this is a request copy, not a complete conversation export. The complete AI conversation history remains outstanding.
 
-For Phase 4 Green, Codex reviewed and completed the existing authentication draft, corrected Unicode password counting, added missing-account BCrypt work, hardened token validation and handled concurrent bootstrap inserts. The draft already supplied numeric subjects for valid tokens and the required bootstrap name. The additional tests cover malformed JSON, unsupported roles, supplementary characters and the administrator password byte limit. The focused suite passed 52 cases. Full Maven verification passed 94 cases with zero failures, errors or skips, including the original 42. The original request is in `prompts/phase-4-green-request.txt`. A full conversation export remains outstanding.
+For Phase 4 Green, Codex reviewed and completed the existing authentication draft, corrected Unicode password counting, added missing-account BCrypt work, hardened token validation and handled concurrent bootstrap inserts. The draft already supplied numeric subjects for valid tokens and the required bootstrap name. The additional tests cover malformed JSON, unsupported roles, supplementary characters and the administrator password byte limit. The focused suite passed 52 cases. Full Maven verification passed 94 cases with zero failures, errors or skips, including the original 42. The original request is in `prompts/phase-4-green-request.txt`.
 
-For Phase 5 RED, Codex wrote and ran the event API tests using MockMvc, signed JWTs and disposable PostgreSQL. All 94 prior cases and six new authorization cases passed. The remaining 54 event cases failed at missing routes. The supplied brief is preserved in `prompts/phase-5-red-request.txt`. The full session export remains outstanding.
+For Phase 5 RED, Codex wrote and ran the event API tests using MockMvc, signed JWTs and disposable PostgreSQL. All 94 prior cases and six new authorization cases passed. The remaining 54 event cases failed at missing routes. The supplied brief is preserved in `prompts/phase-5-red-request.txt`.
 
-For Phase 5 GREEN, Codex implemented the six event endpoints, validation, database filters and transactional locking. Codex isolated the authentication probes in their test context and ran both suites. All 60 event cases passed. Maven clean verify passed 154 tests including all 94 previous cases, with zero failures, errors or skips. The original request is in `prompts/phase-5-green-request.txt`. The full conversation export remains outstanding.
+For Phase 5 GREEN, Codex implemented the six event endpoints, validation, database filters and transactional locking. Codex isolated the authentication probes in their test context and ran both suites. All 60 event cases passed. Maven clean verify passed 154 tests including all 94 previous cases, with zero failures, errors or skips. The original request is in `prompts/phase-5-green-request.txt`.
 
-For Phase 6 RED, Codex inspected the event locking and authentication probes, wrote the booking integration tests, documented the proposed API and ran both Maven suites. Three JWT rejection cases passed and 34 cases failed at absent booking routes. The full run passed all 154 previous tests, with 157 passes and 34 failures overall, zero errors and zero skips. Booking rules, races and rollback remain unverified. The original request is in `prompts/phase-6-red-request.txt`. The full conversation export remains outstanding.
+For Phase 6 RED, Codex inspected the event locking and authentication probes, wrote the booking integration tests, documented the proposed API and ran both Maven suites. Three JWT rejection cases passed and 34 cases failed at absent booking routes. The full run passed all 154 previous tests, with 157 passes and 34 failures overall, zero errors and zero skips. Booking rules, races and rollback remain unverified. The original request is in `prompts/phase-6-red-request.txt`.
 
-For Phase 6 GREEN, Codex implemented the three booking endpoints, event-first locking, ownership checks, price capture and inventory updates. Codex isolated the new controller in the authentication probe context and ran the unchanged booking suite. All 37 focused cases passed. Maven clean verify passed all 191 cases with zero failures, errors or skips. The approval request is in `prompts/phase-6-green-request.txt`. The full session export remains outstanding.
+For Phase 6 GREEN, Codex implemented the three booking endpoints, event-first locking, ownership checks, price capture and inventory updates. Codex isolated the new controller in the authentication probe context and ran the unchanged booking suite. All 37 focused cases passed. Maven clean verify passed all 191 cases with zero failures, errors or skips. The approval request is in `prompts/phase-6-green-request.txt`.
+
+For Phase 7, Codex inspected the backend contracts, configured local development authentication, wrote the frontend tests and implemented the React UI and API client. The original smoke test passed and 16 new tests failed against the shell. After implementation, a redirect race surfaced in the login test. Fixing it brought the suite to 17 passes. Three additional regression cases cover duplicate submission, registration conflict and large decimal totals. Codex ran the build and backend verification, used temporary Playwright tooling for local Chrome checks, captured screenshots and updated this guide. The original [Phase 7 request](prompts/phase-7-request.txt) is a partial record.
+
+For Phase 8, Codex reviewed the assessment requirements, checked Git history, inspected security and credential handling, tested a fresh clone, preserved test reports and prepared the requirements matrix. Codex also located local session records and prepared private review copies of visible messages and attachments.
+
+### Personal reflection
+
+Reserved for the project author.
