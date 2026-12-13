@@ -24,9 +24,10 @@ After repeated live discovery observations, `/events` reported exactly 16 `[Demo
 
 ## Remaining-verification script
 
-`scripts/verify_production_remaining.py` has 2 passing offline tests:
+`scripts/verify_production_remaining.py` has 4 passing offline tests:
 
 - Administrator-role authentication stops before mutations.
 - Demonstration event codes are listed before and after the isolated verification flow.
+- Wrong search rows are rejected, and cleanup removes only the dedicated temporary event.
 
 The script is not credential-gated evidence until it is run by the administrator with the private terminal command documented in [the production verification record](../../docs/production-verification.md).

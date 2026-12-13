@@ -60,7 +60,7 @@ The eleven mandatory endpoints are implemented and covered by the 191-test backe
 
 ## Remaining credential-gated verification
 
-The secure script `scripts/verify_production_remaining.py` has two passing offline tests and prompts for administrator credentials privately.
+The secure script `scripts/verify_production_remaining.py` has four passing offline tests and prompts for administrator credentials privately.
 
 ```powershell
 cd C:\Projects\eventcraft
@@ -87,7 +87,7 @@ The bootstrap-disabled state cannot be proved by the public API or browser sessi
 - Backend: 191 passed, 0 failed, 0 errors, 0 skipped
 - Frontend: 26 passed, 0 failed
 - Offline provisioning: 3 passed
-- Remaining-verification script: 2 passed offline
+- Remaining-verification script: 4 passed offline
 - Docker backend image: passed
 - Frontend production build: passed
 - npm production dependency audit: 0 vulnerabilities
