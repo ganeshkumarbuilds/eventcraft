@@ -2,13 +2,37 @@
 
 EventCraft lets people discover upcoming events, book tickets, review their history and cancel before the event starts. Administrators manage upcoming events and inventory. This repository contains the React client and Spring Boot API for the Incubyte Software Craftsperson Apprenticeship assessment.
 
-![EventCraft landing page](screenshots/landing.png)
+![EventCraft landing page](screenshots/production/landing.png)
 
 [Local setup](#local-setup-on-windows) | [Frontend guide](#frontend-guide) | [API](#phase-4-authentication-api-green) | [Test reports](test-reports/README.md) | [Requirements and audit](docs/requirements-traceability.md) | [My AI Usage](#my-ai-usage)
 
 See the [Render, Neon and Vercel deployment guide](docs/deployment.md) for production preparation, environment variables and post-deployment checks. Production startup requires approval and runs Flyway.
 
+## Live application
+
+[Open EventCraft](https://eventcraft-mu.vercel.app) | [Render API host](https://eventcraft-backend-n0hq.onrender.com) | [Verification checklist](docs/production-verification.md)
+
+Vercel serves the React SPA. It calls the Render Spring Boot modular monolith over HTTPS at `https://eventcraft-backend-n0hq.onrender.com/api`. PostgreSQL on Neon stores accounts, events and bookings. The API root is protected. Start with the frontend. Sign up to enter Discover automatically, use the filters, book tickets and review or cancel eligible bookings in My bookings. Administrator access is separate.
+
+After inactivity the server may need a minute to start. Reads and authentication requests time out after 75 seconds, other writes after 30 seconds. Use Retry for a failed list request. If a booking or cancellation response is lost, check My bookings before submitting again. If registration is uncertain, try logging in first. The client does not replay writes automatically.
+
+### Fictional demonstration catalogue
+
+Only an authorized production administrator should run this command in a private terminal at the repository root with Python 3.11 or newer.
+
+```powershell
+python -B scripts/demo.py --production
+```
+
+Enter the administrator email and password at the hidden prompts. Alternatively inject `EVENTCRAFT_DEMO_ADMIN_EMAIL` and `EVENTCRAFT_DEMO_ADMIN_PASSWORD` through a private process environment. The script uses only the fixed HTTPS Render host. It authenticates, checks ADMIN, lists upcoming events and posts missing records. It never updates, deletes or adds inventory. No SQL or startup seeding is involved.
+
+The 16 fictional [Demo] listings span eight categories and begin 35 to 98 days after creation at Indian local times. DEMO-HYD starts with 120 seats at ₹750 each. Two tickets total ₹1,500. DEMO-BAT starts sold out and DEMO-LAUGH starts with three seats. Existing codes or matching names are skipped. An interrupted run can be repeated after checking inventory. A duplicate code on a hidden past event stops the run safely. Changing both a code and its name removes the matching identifiers. Review such edits before rerunning. The catalogue does not automatically roll forward.
+
 ## Verification at a glance
+
+Application revision `e60a230` passed **191 backend, 26 frontend and 3 offline provisioning tests**. Backend JaCoCo coverage was 93.2% for lines and 71.8% for branches. The Vite production build and Docker build passed. [Current evidence](test-reports/readiness/) includes dependency findings. [Production screenshots](screenshots/production/) show [desktop](screenshots/production/landing.png), [mobile](screenshots/production/mobile.png), [registration](screenshots/production/registration.png) and [login](screenshots/production/login.png). The live production customer journey passed for synthetic-account registration, automatic login, refresh, a 2-ticket booking and cancellation. Live discovery confirmed all 16 `[Demo]` listings. Administrator-only production operations remain credential-gated.
+
+### Earlier clean-clone check
 
 A clean clone of application commit `8fcdd34` passed **191 backend tests** and **20 frontend tests**. The Vite production build succeeded. JaCoCo measured **93.2% backend line coverage**. [Reproduce these results](test-reports/README.md) without a root environment file, production credentials or a persistent development database. Docker is required for the PostgreSQL tests. The [local browser walkthrough](#phase-7-verification) records a separate integration run.
 
@@ -347,6 +371,8 @@ For Phase 7, Codex inspected the backend contracts, configured local development
 For Phase 8, Codex reviewed the assessment requirements, checked Git history, inspected security and credential handling, tested a fresh clone, preserved test reports and prepared the requirements matrix. Codex also located local session records and prepared private review copies of visible messages and attachments.
 
 For Phase 10, Codex checked the hosting settings, prepared the backend Docker image definition and Vercel routing, and wrote the deployment guide. Codex ran the regression suites, inspected the build inputs and executable JAR, and verified the image on ports 10000 and 8080 with disposable PostgreSQL. The smoke test used the development profile on an isolated network. Hosted production startup remains untested.
+
+For the registration and production readiness changes, Codex added automatic login and the ticket favicon, wrote the opt-in Python demo tool and tests, aligned category links, improved connection feedback and fixed a logout race. Codex ran regression suites, scanned dependencies, exercised customer and admin journeys in isolated Chrome sessions and reviewed the public deployment. ChatGPT and Codex are credited in the assisted commits. The author still needs to review the submission records and complete the reflection.
 
 ### Personal reflection
 

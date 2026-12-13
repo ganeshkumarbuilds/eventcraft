@@ -2,6 +2,17 @@
 
 Audit date 13 December 2026. Application revision `8fcdd34`. The scope comes from Incubyte’s *TDD Kata: Event Ticket Booking System* and its subsequent submission reminder. The reminder explicitly permits any language or framework, resolving the original backend shortlist. Java and Spring Boot are compatible with that clarification. Deployment is optional.
 
+## Production readiness follow-up
+
+The [verification matrix](production-verification.md) covers all eleven contracts and distinguishes isolated and live browser results. The [new reports](../test-reports/readiness/) record 191 backend, 26 frontend and 3 provisioning tests. The [live screenshots](../screenshots/production/) cover public pages. The application runs on Vercel and Render. Production administrator and booking checks remain pending.
+
+| Behavior | RED | GREEN |
+| --- | --- | --- |
+| Registration session and fallback | becc392 | 431ea3d |
+| Explicit demo provisioning | f0aa80c | fba8aeb |
+| Category shortcuts and slow requests | f4c6897 | 3656b60 |
+| Explicit logout from protected routes | 02d25ae | e60a230 |
+
 ## Product evidence
 
 All eleven endpoint contracts are implemented. Paths below are relative to `/api`. The [backend feature packages](../backend/src/main/java/com/eventcraft) contain the controllers, DTOs, use cases and repositories. [Integration tests](../backend/src/test/java/com/eventcraft) exercise the security chain and persistence. [Frontend journeys](../frontend/src/Journeys.test.jsx) check browser-facing behavior with an Axios adapter.
@@ -32,7 +43,7 @@ The repository has one root, `34e2fee`, dated 12 December 2026 at 20:02 IST, aft
 | Booking | `6af2a8d` | `a96a59d` |
 | Frontend journeys | `823e0b3` | `0208f59` |
 
-Each RED diff introduced tests before its production change. Authentication GREEN expanded cases, later GREEN commits isolated controller probes, and `7777c9d` added frontend regression tests after implementation. The production profile and its tests landed together in `3ab5640`. Separate refactor commits are not evident for every phase. Commit order supports the TDD record but cannot independently prove every historical execution. The [clean-clone results](../test-reports/README.md) are current measurements.
+Each RED diff introduced tests before its production change. Authentication GREEN expanded cases, later GREEN commits isolated controller probes, and `7777c9d` added frontend regression tests after implementation. The production profile and its tests landed together in `3ab5640`. Separate refactor commits are not evident for every phase. Commit order supports the TDD record but cannot independently prove every historical execution. The [clean-clone results](../test-reports/README.md) describe the earlier audit revision.
 
 All 16 pre-audit commits contain a Codex trailer. The last 12 also credit ChatGPT. The first four credit Codex alone. Seven bodies from `64b8fbb` through `1519ed0` describe changes without explicitly attributing tasks to AI. Historical trailers use one blank separator. The brief requests two blank lines. History was preserved. The author should confirm whether any additional tools contributed to early commits.
 

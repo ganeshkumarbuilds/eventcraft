@@ -1,0 +1,8 @@
+test_catalogue (test_demo.Demonstrations.test_catalogue) ... ok
+test_non_admin_stops_before_listing (test_demo.Demonstrations.test_non_admin_stops_before_listing) ... ok
+test_repeat_preserves_existing_inventory_and_metadata (test_demo.Demonstrations.test_repeat_preserves_existing_inventory_and_metadata) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.141s
+
+OK

@@ -1,6 +1,6 @@
 # Deploy EventCraft on Render and Vercel
 
-This is a preparation guide. No live deployment is recorded. Use the GitHub repository `ganeshkumarbuilds/eventcraft`, branch `main`, for both services. Replace angle-bracket placeholders privately. Never use an example hostname or credential as a production value.
+The [production verification record](production-verification.md) distinguishes live checks from local testing. This guide covers setup and redeployment. Use the GitHub repository `ganeshkumarbuilds/eventcraft`, branch `main`, for both services. Replace angle-bracket placeholders privately. Never use an example hostname or credential as a production value.
 
 ## 1. Verify the revision locally
 

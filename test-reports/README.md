@@ -1,4 +1,8 @@
-# Phase 8 regression evidence
+# Regression evidence
+
+[Current production readiness results](readiness/README.md) supplement the preserved Phase 8 evidence.
+
+## Phase 8 regression evidence
 
 A fresh clone of public `origin/main` at `8fcdd344e34e7baf84767f06ad6b82d756abde7d` was tested on 13 December 2026. The clone had no private environment files or installed project dependencies. Local tool caches and Docker images were available. The audit changes affect documentation, reports and ignore rules only.
 

@@ -1,0 +1,32 @@
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.auth.AdminBootstrapRedTest
+-------------------------------------------------------------------------------
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 68.40 s -- in com.eventcraft.auth.AdminBootstrapRedTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.auth.AuthenticationApiRedTest
+-------------------------------------------------------------------------------
+Tests run: 48, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 25.92 s -- in com.eventcraft.auth.AuthenticationApiRedTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.booking.BookingApiRedTest
+-------------------------------------------------------------------------------
+Tests run: 37, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.79 s -- in com.eventcraft.booking.BookingApiRedTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.config.ProductionDatabaseConfigurationTest
+-------------------------------------------------------------------------------
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.119 s -- in com.eventcraft.config.ProductionDatabaseConfigurationTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.CoreSchemaTest
+-------------------------------------------------------------------------------
+Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.078 s -- in com.eventcraft.CoreSchemaTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.event.EventApiRedTest
+-------------------------------------------------------------------------------
+Tests run: 60, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 19.24 s -- in com.eventcraft.event.EventApiRedTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.EventCraftApplicationTest
+-------------------------------------------------------------------------------
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.35 s -- in com.eventcraft.EventCraftApplicationTest
+-------------------------------------------------------------------------------
+Test set: com.eventcraft.JpaPersistenceTest
+-------------------------------------------------------------------------------
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.448 s -- in com.eventcraft.JpaPersistenceTest

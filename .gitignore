@@ -30,6 +30,7 @@ Thumbs.db
 
 # Temporary files
 *.tmp
+__pycache__/
 
 # Local credentials and key stores
 *.pem
