@@ -105,6 +105,39 @@ test('registration conflict keeps the form available for correction', async () =
   click('Create account')
   expect(await screen.findByRole('alert')).toHaveTextContent('Email already registered.')
   expect(button('Create account')).toBeEnabled()
+  expect(requests.map(r => r.url)).toEqual(['/auth/register'])
+})
+
+test('registration signs in once and opens events with a welcome and bearer token', async () => {
+  const registration = Promise.withResolvers()
+  const login = Promise.withResolvers()
+  respond = r => {
+    if (r.url === '/auth/register') return registration.promise
+    if (r.url === '/auth/login') return login.promise
+    return [200, [show]]
+  }
+  open('/register', null)
+  fill('Name', 'Sam')
+  fill('Email', 'sam@example.test')
+  fill('Password', 'sample input only')
+  fill('Confirm password', 'sample input only')
+  const submit = button('Create account')
+  fireEvent.click(submit)
+  expect(submit).toBeDisabled()
+  fireEvent.submit(submit.form)
+  registration.resolve([201, session.user])
+  await waitFor(() => expect(requests[1]?.url).toBe('/auth/login'))
+  expect(submit).toBeDisabled()
+  fireEvent.submit(submit.form)
+  expect(requests[1].body).toEqual({email: 'sam@example.test', password: 'sample input only'})
+  login.resolve([200, session])
+  await loaded()
+  expect(location.pathname).toBe('/events')
+  expect(screen.getByText(/welcome to eventcraft/i)).toBeVisible()
+  expect(requests.map(r => r.url)).toEqual(['/auth/register', '/auth/login', '/events'])
+  expect(requests[2].auth).toBe('Bearer test-only')
+  expect(JSON.parse(sessionStorage.getItem('eventcraft')).accessToken).toBe(session.accessToken)
+  expect(JSON.stringify([sessionStorage, localStorage, history.state])).not.toContain('sample input only')
 })
 
 test('keeps the last paise of a large stored total from the raw JSON response', async () => {
@@ -136,6 +169,7 @@ test('ordinary users cannot open administration', async () => {
   expect(screen.queryByText('Create event')).toBeNull()
 })
 test('registration checks unicode length, byte limit and confirmation before posting only approved fields', async () => {
+  respond = r => r.url === '/auth/register' ? [201, session.user] : [503, {}]
   open('/register', null)
   fill('Name', 'Sam')
   fill('Email', 'sam@example.test')
@@ -154,6 +188,21 @@ test('registration checks unicode length, byte limit and confirmation before pos
     email: 'sam@example.test',
     password: 'password sample',
   })
+})
+test('failed automatic login leaves the new account ready for manual login', async () => {
+  respond = r => r.url === '/auth/register' ? [201, session.user] : [401, {}]
+  open('/register', null)
+  fill('Name', 'Sam')
+  fill('Email', 'sam@example.test')
+  fill('Password', 'sample input only')
+  fill('Confirm password', 'sample input only')
+  click('Create account')
+  await screen.findByText(/account created.*log in/i)
+  expect(requests.map(r => r.url)).toEqual(['/auth/register', '/auth/login'])
+  expect(location.pathname).toBe('/login')
+  expect(screen.getByLabelText('Password')).toHaveValue('')
+  expect(button('Log in')).toBeEnabled()
+  expect(sessionStorage.getItem('eventcraft')).toBeNull()
 })
 test('login rejects invalid credentials then restores destination with bearer authentication', async () => {
   respond = (r) =>
