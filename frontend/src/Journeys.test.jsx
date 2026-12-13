@@ -80,6 +80,37 @@ const fill = (label, value) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const loaded = () => screen.findByText(show.name)
 
+test('discovery shortcuts use the exact catalogue categories', () => {
+  open('/', null)
+  for (const category of ['Concert', 'Conference', 'Sports', 'Theatre',
+    'Workshop', 'Exhibition', 'Festival', 'Networking']) {
+    expect(screen.getByRole('link', { name: category }))
+      .toHaveAttribute('href', '/events?category=' + category)
+  }
+})
+
+test('a slow read explains startup and offers a bounded manual retry', async () => {
+  respond = () => { throw Object.assign(new Error(), { code: 'ECONNABORTED' }) }
+  open('/events')
+  expect(screen.getByRole('status')).toHaveTextContent(/starting/i)
+  expect(await screen.findByRole('alert')).toHaveTextContent(/taking longer/i)
+  expect(button('Retry')).toBeEnabled()
+  expect(requests).toHaveLength(1)
+})
+
+test('an uncertain booking tells the customer to check history before retrying', async () => {
+  respond = r => {
+    if (r.method === 'post') throw Object.assign(new Error(), { code: 'ERR_NETWORK' })
+    return [200, [show]]
+  }
+  open('/events')
+  await loaded()
+  click('Book tickets')
+  click('Confirm booking')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/check my bookings/i)
+  expect(requests.filter(r => r.method === 'post')).toHaveLength(1)
+})
+
 test('a second click cannot submit a pending reservation again', async () => {
   const pending = Promise.withResolvers()
   respond = r => r.method === 'post' ? pending.promise : [200, [show]]
