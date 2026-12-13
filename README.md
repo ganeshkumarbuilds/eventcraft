@@ -170,6 +170,22 @@ Set `EVENTCRAFT_ADMIN_BOOTSTRAP_ENABLED=true` for one authorized startup. The de
 
 Keep credential verification behind authentication services and a narrowly scoped user-package verifier; do not add a public password-hash accessor to `User`. Use request/response DTOs and focused `ProblemDetail` exception handling. Test-only probe routes exercise authorization on the approved API paths without implementing event or booking business behavior.
 
+## Phase 5 event API contract (RED)
+
+The proposed event endpoints follow the authorization matrix above. The event suite uses a fixed UTC clock for discovery and real signed test tokens. The existing authentication probes run in a separate test context.
+
+| Request | Expected success |
+| --- | --- |
+| POST /api/events | 201 with the created event |
+| GET /api/events and GET /api/events/search | 200 with an array of events |
+| PUT /api/events/{id} | 200 with updated metadata and current inventory |
+| DELETE /api/events/{id} | 204 with an empty body |
+| POST /api/events/{id}/add-seats | 200 with the updated event |
+
+Creation takes `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice` and `seatsAvailable`. Responses add the generated `id`. Administrators may record past events. Metadata PUT takes the first six fields and ignores stale seat counts. Additions take a positive integer `seats`. Invalid quantities and integer overflow return 400. Use the same transactional event row lock for metadata and inventory writes. V1 protects unique codes and referenced events, including cancelled bookings. These conflicts return 409. Missing IDs return a 404 problem.
+
+Both reads include sold-out events and require a start strictly after now, ordered by start and then ID. Combine filters with AND. Ignore blank text. Match name and venue as case-insensitive substrings with literal percent and underscore characters, and category by case-insensitive equality. The inclusive bounds are ISO timestamps with offsets for `startDate` and `endDate`, and nonnegative amounts for `minPrice` and `maxPrice`.
+
 ## My AI Usage
 
 Codex assisted with workspace inspection, dependency selection, backend and frontend initialization, smoke tests, verification commands and documentation. The original Phase 1 request is preserved in `prompts/phase-1-request.txt`. Save the original session export in `prompts/` when available.
@@ -189,3 +205,5 @@ For the Neon configuration, Codex separated database profiles, added pre-connect
 For Phase 4 RED, Codex inspected the committed Neon configuration and persistence model, documented the proposed authentication contract, and added PostgreSQL Testcontainers API/security and administrator-bootstrap tests. No authentication implementation was added. The backend baseline command `.\mvnw.cmd test` passed all 42 existing tests. The focused command `.\mvnw.cmd -Dtest=AuthenticationApiRedTest,AdminBootstrapRedTest test` ran 41 tests: 2 passed, 39 failed, 0 errors and 0 skipped. The full `.\mvnw.cmd test` run executed 83 tests: 44 passed, 39 failed, 0 errors and 0 skipped; all original 42 still passed. Failures are early contract REDs: Spring Security's current default rejects public auth requests and every bearer token with 401 (the default response body is empty), and no administrator bootstrap creates an account or rejects incomplete enabled configuration. Thus login, registration validation, JWT claim validation and role-specific 403 behavior were not reached or demonstrated. The supplied Phase 4 request is preserved in `prompts/phase-4-red-request.txt`; this is a request copy, not a complete conversation export. The complete AI conversation history remains outstanding.
 
 For Phase 4 Green, Codex reviewed and completed the existing authentication draft, corrected Unicode password counting, added missing-account BCrypt work, hardened token validation and handled concurrent bootstrap inserts. The draft already supplied numeric subjects for valid tokens and the required bootstrap name. The additional tests cover malformed JSON, unsupported roles, supplementary characters and the administrator password byte limit. The focused suite passed 52 cases. Full Maven verification passed 94 cases with zero failures, errors or skips, including the original 42. The original request is in `prompts/phase-4-green-request.txt`. A full conversation export remains outstanding.
+
+For Phase 5 RED, Codex wrote and ran the event API tests using MockMvc, signed JWTs and disposable PostgreSQL. All 94 prior cases and six new authorization cases passed. The remaining 54 event cases failed at missing routes. The supplied brief is preserved in `prompts/phase-5-red-request.txt`. The full session export remains outstanding.

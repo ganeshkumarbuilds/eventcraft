@@ -1,0 +1,545 @@
+# EVENTCRAFT — PHASE 5: EVENT MANAGEMENT, SEARCH AND FILTERING — RED CHECKPOINT
+
+## Your Role
+
+Act as a senior Java software engineer, Spring Boot architect, PostgreSQL specialist, REST API designer and disciplined Test-Driven Development practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Prioritize correctness, security, maintainability, meaningful testing and pragmatic engineering.
+
+The assessment deadline is approaching. Avoid unnecessary complexity, unrelated changes and excessive architectural abstractions.
+
+Read and follow AGENTS.md.
+
+## 1. Current Project Status
+
+Completed milestones:
+
+- Java 21 and Spring Boot 3.5.16.
+- React, Vite and Tailwind CSS foundation.
+- PostgreSQL 17 Docker development database.
+- Isolated PostgreSQL Testcontainers infrastructure.
+- Neon production database configuration.
+- Flyway V1 database migration.
+- User, Event and Booking entities.
+- Spring Data JPA repositories.
+- Registration and login.
+- BCrypt password hashing.
+- JWT issuance and validation.
+- Stateless role-based authorization.
+- Secure administrator provisioning.
+- Centralized ProblemDetail API errors.
+
+Latest verified backend results:
+
+- 94 total tests passed.
+- 52 authentication and administrator provisioning tests passed.
+- Zero failures, errors or skipped tests.
+- Maven BUILD SUCCESS.
+
+The authentication RED commit is cf3ec29.
+
+Verify that the subsequent authentication GREEN commit exists before proceeding.
+
+The live Neon connection and local authenticated startup are not yet verified. Neither is required for isolated event-management testing.
+
+## 2. Current Objective
+
+Establish genuine RED tests for all required event-management functionality:
+
+- Admin event creation.
+- Upcoming event listing.
+- Event search.
+- Combined filtering.
+- Admin event updates.
+- Admin event deletion.
+- Admin seat additions.
+- Input validation.
+- Unique event codes.
+- Authorization.
+- Database consistency.
+
+Complete ONLY the RED checkpoint.
+
+Do not implement the production event functionality yet.
+
+## 3. Repository Inspection
+
+Before changing files:
+
+- Read AGENTS.md and README.md.
+- Inspect Git status and recent commits.
+- Verify the authentication GREEN commit.
+- Inspect Event.java and EventRepository.java.
+- Inspect Booking.java and BookingRepository.java.
+- Read the existing Flyway V1 migration.
+- Inspect JWT authentication and authorization configuration.
+- Inspect existing ProblemDetail error handling.
+- Inspect the authentication test-only authorization probes.
+- Reuse the existing isolated PostgreSQL testing infrastructure.
+
+If the previous GREEN commit is missing, stop and report it.
+
+Preserve all existing working functionality.
+
+Never expose credentials or JWT signing keys.
+
+## 4. Required API Contract
+
+Implement the following endpoints in the future GREEN checkpoint.
+
+POST /api/events
+- ADMIN only.
+- Create a new event.
+- Success: HTTP 201 Created.
+
+GET /api/events
+- Authenticated USER or ADMIN.
+- Return upcoming events.
+- Success: HTTP 200 OK.
+
+GET /api/events/search
+- Authenticated USER or ADMIN.
+- Support optional search and filtering parameters.
+- Success: HTTP 200 OK.
+
+PUT /api/events/{id}
+- ADMIN only.
+- Update event details.
+- Success: HTTP 200 OK.
+
+DELETE /api/events/{id}
+- ADMIN only.
+- Delete an eligible event.
+- Success: HTTP 204 No Content.
+
+POST /api/events/{id}/add-seats
+- ADMIN only.
+- Increase available seats.
+- Success: HTTP 200 OK.
+
+Use the existing security configuration and JWT authentication.
+
+Do not duplicate authentication logic inside the event service.
+
+## 5. Event Creation Contract
+
+Example request:
+
+{
+  "eventCode": "MUSIC-001",
+  "name": "Live Music Festival",
+  "venue": "City Convention Centre",
+  "category": "Concert",
+  "dateTime": "2027-01-15T12:30:00Z",
+  "ticketPrice": 499.00,
+  "seatsAvailable": 150
+}
+
+Requirements:
+
+- Generate the database identifier automatically.
+- Require all necessary fields.
+- Reject blank event codes, names, venues and categories.
+- Normalize event codes using the existing canonical uppercase policy.
+- Trim surrounding whitespace from descriptive text fields.
+- Support flexible event categories.
+- Require a valid timezone-aware event timestamp.
+- Require nonnegative ticket prices.
+- Reject monetary values exceeding the supported database precision or scale rather than silently rounding them.
+- Require nonnegative integer seat availability.
+- Permit zero seats for sold-out events.
+- Permit zero-priced events.
+- Reject fractional seat quantities.
+- Reject numeric overflow.
+- Reject duplicate event codes with HTTP 409.
+- Handle concurrent duplicate event creation through the database unique constraint.
+- Never expose database exception details.
+
+The assessment prohibits booking past events, but does not explicitly prohibit creating past event records. Do not introduce an undocumented creation restriction. Document the chosen administrative behavior.
+
+## 6. Event Response Contract
+
+Return safe event DTOs containing:
+
+- id
+- eventCode
+- name
+- venue
+- category
+- dateTime
+- ticketPrice
+- seatsAvailable
+
+Do not expose persistence entities directly.
+
+Use consistent response formats across creation, listing, searching and updates.
+
+## 7. Upcoming Events
+
+GET /api/events
+
+Requirements:
+
+- Return only events whose start time is strictly later than the current time.
+- Exclude events that have already started.
+- Include sold-out upcoming events so the frontend can display their status.
+- Return events in ascending chronological order.
+- Use event ID as a deterministic secondary sort key.
+- Return an empty array when no upcoming events exist.
+- Use timezone-safe comparisons.
+- Prefer an injectable Clock for deterministic time-sensitive tests.
+- Do not use arbitrary Thread.sleep calls.
+
+## 8. Search and Filtering
+
+GET /api/events/search
+
+Support these optional query parameters:
+
+- name
+- venue
+- category
+- startDate
+- endDate
+- minPrice
+- maxPrice
+
+Required behavior:
+
+- Case-insensitive partial matching for name and venue.
+- Case-insensitive exact matching for category.
+- Inclusive date range boundaries.
+- Inclusive price range boundaries.
+- Combine supplied filters using AND semantics.
+- Ignore omitted filters.
+- Document how blank text filters are handled.
+- Exclude past and already-started events.
+- Preserve deterministic chronological ordering.
+- Return an empty array when no results match.
+- Reject invalid date formats.
+- Reject startDate later than endDate.
+- Reject negative price filters.
+- Reject minPrice greater than maxPrice.
+
+Use ISO-8601 timestamps for date range parameters.
+
+Prefer parameterized JPA queries or Spring Data JPA Specifications. Do not concatenate untrusted input into SQL.
+
+Handle SQL LIKE wildcard characters intentionally so user-supplied search text behaves consistently.
+
+Do not introduce Elasticsearch or external search services.
+
+## 9. Event Updates
+
+PUT /api/events/{id}
+
+Requirements:
+
+- Only administrators may update events.
+- Reject nonexistent IDs with HTTP 404.
+- Validate editable fields consistently with event creation.
+- Normalize updated event codes.
+- Reject attempts to change an event code to another event's code.
+- Permit retaining the event's current code.
+- Preserve the event ID and createdAt timestamp.
+- Refresh updatedAt when changes occur.
+- Preserve existing booking totals when event ticket prices change.
+- Do not overwrite available seats accidentally through stale event data.
+
+Use a clearly documented update DTO for event metadata.
+
+Manage seat inventory through the dedicated add-seats operation rather than unrestricted metadata updates. Document this design decision.
+
+Ensure future event updates can share the event-row locking strategy required by booking and cancellation.
+
+## 10. Event Deletion
+
+DELETE /api/events/{id}
+
+Requirements:
+
+- Only administrators may delete events.
+- Return HTTP 404 for nonexistent events.
+- Return HTTP 204 when an unreferenced event is successfully deleted.
+- Return HTTP 409 when any confirmed or cancelled booking references the event.
+- Preserve all historical booking records.
+- Never cascade deletion into bookings.
+- Handle database foreign-key protection safely.
+- Do not expose raw PostgreSQL exceptions.
+- Do not introduce soft deletion or additional database migrations unless genuinely necessary.
+
+The existing restrictive foreign-key policy is the authoritative contract.
+
+## 11. Adding Available Seats
+
+POST /api/events/{id}/add-seats
+
+Example request:
+
+{
+  "seats": 50
+}
+
+Requirements:
+
+- Only administrators may add seats.
+- Require a whole number of at least one.
+- Reject zero, negative, fractional, missing and overflowing quantities.
+- Return HTTP 404 for nonexistent events.
+- Increase availability by the requested amount.
+- Preserve all other event information.
+- Return the updated event representation.
+- Ensure invalid requests leave seat availability unchanged.
+- Prevent lost updates when administrators add seats concurrently.
+- Design the operation to share the future booking event-row locking strategy.
+
+Use transactionally safe persistence operations.
+
+Do not implement ticket booking yet.
+
+## 12. Required RED Tests
+
+Write meaningful executable tests using MockMvc, real PostgreSQL through Testcontainers, and the existing authentication infrastructure.
+
+Prefer reusable test fixtures and parameterized tests.
+
+### Event Creation
+
+Cover:
+
+- Successful administrator creation.
+- Correct persisted fields.
+- Generated event ID.
+- Canonical event code.
+- Duplicate event codes.
+- Case-variant duplicate codes.
+- Concurrent duplicate creation.
+- Missing and blank required fields.
+- Negative prices.
+- Excessive monetary scale or precision.
+- Negative and fractional seat quantities.
+- Valid zero-priced events.
+- Valid zero-seat events.
+- Unauthorized ordinary user.
+- Unauthenticated caller.
+
+### Upcoming Event Listing
+
+Cover:
+
+- Future events are returned.
+- Past events are excluded.
+- Events starting at the current time are excluded.
+- Sold-out future events remain visible.
+- Deterministic chronological order.
+- Empty result.
+- Authentication requirement.
+
+### Search and Filtering
+
+Cover:
+
+- Name matching.
+- Venue matching.
+- Category matching.
+- Case-insensitive matching.
+- Date range filtering.
+- Price range filtering.
+- Inclusive boundaries.
+- Combined filters.
+- No matching results.
+- Omitted filters.
+- Invalid ranges.
+- Malformed parameters.
+- Exclusion of past events.
+
+### Event Updates
+
+Cover:
+
+- Successful metadata update.
+- Nonexistent event.
+- Duplicate event code rejection.
+- Retaining the same event code.
+- Invalid input rejection.
+- Preservation of creation timestamp.
+- Updating the audit timestamp.
+- Preservation of existing booking totals.
+- No accidental seat changes.
+- Authorization.
+
+### Event Deletion
+
+Cover:
+
+- Successful deletion.
+- Nonexistent event.
+- Rejection when confirmed bookings exist.
+- Rejection when cancelled bookings exist.
+- Preservation of booking history.
+- Authorization.
+
+### Adding Seats
+
+Cover:
+
+- Successful seat addition.
+- Nonexistent event.
+- Zero, negative and fractional quantities.
+- Integer overflow.
+- Rejected requests leave inventory unchanged.
+- Concurrent seat additions do not lose updates.
+- Authorization.
+
+Do not artificially increase test counts with unnecessary repetitive assertions.
+
+## 13. Security and Error Handling
+
+Reuse the existing authentication and ProblemDetail infrastructure.
+
+Required HTTP statuses:
+
+- 201: Event created.
+- 200: Successful retrieval, update or seat addition.
+- 204: Event deleted.
+- 400: Invalid input.
+- 401: Missing or invalid authentication.
+- 403: Insufficient privileges.
+- 404: Event not found.
+- 409: Duplicate event code, deletion conflict or documented state conflict.
+
+Do not disclose stack traces, SQL statements or internal exception details.
+
+Use genuine signed JWTs for appropriate API integration tests.
+
+Do not rely exclusively on mocked authorization.
+
+## 14. Existing Authentication Probe Compatibility
+
+Existing authentication tests use test-only event route probes.
+
+Inspect them carefully before designing new integration tests.
+
+Ensure the new event tests exercise real production endpoints once implemented, rather than accidentally reaching test-only probes.
+
+During future GREEN implementation, resolve any route mapping conflicts with minimal test infrastructure changes while preserving the original authorization assertions.
+
+Never remove existing security coverage merely to make new tests pass.
+
+## 15. Genuine TDD RED Workflow
+
+Write the event tests before implementing production event functionality.
+
+Execute the tests and report their actual failure reasons.
+
+Do not create intentionally defective implementations merely to manufacture RED results.
+
+If existing routes are missing, report that tests failed because the required endpoints do not exist.
+
+Do not claim downstream validation, search or concurrency rules have been verified when the requests stopped at missing endpoints.
+
+Preserve all 94 existing passing tests.
+
+Execute both the focused event test suite and the full backend regression suite.
+
+Record actual test counts, passes, failures, errors and skips.
+
+Stop after the RED checkpoint.
+
+Do not proceed to GREEN until explicitly instructed.
+
+## 16. Future GREEN Architecture
+
+Use the existing feature-based package:
+
+com.eventcraft.event
+
+Proposed components:
+
+- Existing Event entity.
+- Existing EventRepository.
+- EventService.
+- EventController.
+- CreateEventRequest.
+- UpdateEventRequest.
+- AddSeatsRequest.
+- EventResponse.
+- Event search criteria or specifications where justified.
+
+Prefer constructor injection, focused classes and transactional services.
+
+Do not introduce generic CRUD frameworks, unnecessary interfaces or microservices.
+
+Reuse existing validation and API error infrastructure wherever appropriate.
+
+## 17. Database Safety
+
+- Use isolated PostgreSQL Testcontainers.
+- Never run destructive tests against the development database.
+- Do not connect to Neon.
+- Do not launch the production profile.
+- Do not modify Flyway V1.
+- Preserve Hibernate schema validation.
+- Preserve all database constraints and existing data.
+- Keep credentials private.
+
+## 18. Git and AI Transparency
+
+Do not automatically commit or push.
+
+Preserve existing Git history.
+
+Provide a suggested RED commit message with applicable AI co-authorship:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+Accurately update My AI Usage documentation.
+
+Preserve complete original AI conversations. Saved request files alone do not satisfy the assessment requirement.
+
+Do not fabricate transcripts, test results or Git history.
+
+## 19. Out of Scope
+
+Do not implement:
+
+- Event management GREEN functionality.
+- Ticket booking.
+- Booking cancellation.
+- Payment processing.
+- Frontend pages.
+- Admin frontend.
+- Email notifications.
+- Event image upload infrastructure.
+- CI/CD.
+- Deployment.
+- Unrelated refactoring.
+
+## 20. Required RED Completion Report
+
+Report:
+
+1. Repository inspection and prerequisite commits.
+2. Proposed API contracts.
+3. Event DTO design.
+4. Search and filtering semantics.
+5. Event deletion and seat-management strategy.
+6. Tests created.
+7. Exact commands executed.
+8. Actual focused RED results.
+9. Actual failure reasons.
+10. Existing 94-test regression results.
+11. Test-probe compatibility findings.
+12. Files created or modified.
+13. Unresolved issues.
+14. Suggested RED commit message with AI co-authorship.
+
+Complete only this RED checkpoint.
+
+Be efficient. Do not spend time on unnecessary documentation or unrelated architectural work.
+
+Begin with repository inspection.
