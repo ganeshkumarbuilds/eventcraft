@@ -6,6 +6,8 @@ EventCraft lets people discover upcoming events, book tickets, review their hist
 
 [Local setup](#local-setup-on-windows) | [Frontend guide](#frontend-guide) | [API](#phase-4-authentication-api-green) | [Test reports](test-reports/README.md) | [Requirements and audit](docs/requirements-traceability.md) | [My AI Usage](#my-ai-usage)
 
+See the [Render, Neon and Vercel deployment guide](docs/deployment.md) for production preparation, environment variables and post-deployment checks. Production startup requires approval and runs Flyway.
+
 ## Verification at a glance
 
 A clean clone of application commit `8fcdd34` passed **191 backend tests** and **20 frontend tests**. The Vite production build succeeded. JaCoCo measured **93.2% backend line coverage**. [Reproduce these results](test-reports/README.md) without a root environment file, production credentials or a persistent development database. Docker is required for the PostgreSQL tests. The [local browser walkthrough](#phase-7-verification) records a separate integration run.
@@ -343,6 +345,8 @@ For Phase 6 GREEN, Codex implemented the three booking endpoints, event-first lo
 For Phase 7, Codex inspected the backend contracts, configured local development authentication, wrote the frontend tests and implemented the React UI and API client. The original smoke test passed and 16 new tests failed against the shell. After implementation, a redirect race surfaced in the login test. Fixing it brought the suite to 17 passes. Three additional regression cases cover duplicate submission, registration conflict and large decimal totals. Codex ran the build and backend verification, used temporary Playwright tooling for local Chrome checks, captured screenshots and updated this guide. The original [Phase 7 request](prompts/phase-7-request.txt) is a partial record.
 
 For Phase 8, Codex reviewed the assessment requirements, checked Git history, inspected security and credential handling, tested a fresh clone, preserved test reports and prepared the requirements matrix. Codex also located local session records and prepared private review copies of visible messages and attachments.
+
+For Phase 10, Codex checked the hosting settings, prepared the backend Docker image definition and Vercel routing, and wrote the deployment guide. Codex ran the regression suites, inspected the build inputs and executable JAR, and verified the image on ports 10000 and 8080 with disposable PostgreSQL. The smoke test used the development profile on an isolated network. Hosted production startup remains untested.
 
 ### Personal reflection
 
