@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { test, expect, beforeEach, vi } from 'vitest'
+import { test, expect, beforeEach } from 'vitest'
 import axios from 'axios'
 import App from './App'
 
@@ -79,6 +79,42 @@ const click = (name) => fireEvent.click(button(name))
 const fill = (label, value) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const loaded = () => screen.findByText(show.name)
+
+test('a second click cannot submit a pending reservation again', async () => {
+  const pending = Promise.withResolvers()
+  respond = r => r.method === 'post' ? pending.promise : [200, [show]]
+  open('/events')
+  await loaded()
+  click('Book tickets')
+  const submit = button('Confirm booking')
+  fireEvent.click(submit)
+  expect(submit).toBeDisabled()
+  fireEvent.click(submit)
+  pending.resolve([201, ticket])
+  await screen.findByText('Booking confirmed')
+  expect(requests.filter(r => r.method === 'post')).toHaveLength(1)
+})
+
+test('registration conflict keeps the form available for correction', async () => {
+  respond = () => [409, {detail: 'Email already registered.'}]
+  open('/register', null)
+  fill('Name', 'Sam')
+  fill('Email', 'sam@example.test')
+  fill('Password', 'sample input only')
+  fill('Confirm password', 'sample input only')
+  click('Create account')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Email already registered.')
+  expect(button('Create account')).toBeEnabled()
+})
+
+test('keeps the last paise of a large stored total from the raw JSON response', async () => {
+  const raw = JSON.stringify([ticket]).replace('39.9', '99999999999999999.99')
+  respond = () => [200, raw]
+  open('/bookings')
+  await loaded()
+  expect(screen.getByText('₹99,99,99,99,99,99,99,999.99')).toBeVisible()
+})
+
 const dialog = () => within(screen.getByRole('dialog'))
 const login = () => {
   fill('Email', 'sam@example.test')
