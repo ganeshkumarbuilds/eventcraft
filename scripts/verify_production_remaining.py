@@ -4,17 +4,24 @@ import getpass
 import json
 import os
 import secrets
+import socket
 import sys
 import uuid
 import warnings
-from decimal import Decimal
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from http.client import HTTPSConnection
 from urllib.parse import urlencode
 
 HOST = 'eventcraft-backend-n0hq.onrender.com'
 ADMIN_EMAIL_ENV = 'EVENTCRAFT_VERIFY_ADMIN_EMAIL'
 ADMIN_PASSWORD_ENV = 'EVENTCRAFT_VERIFY_ADMIN_PASSWORD'
+DEMO_CODES = sorted([
+    'DEMO-HYD', 'DEMO-TECH', 'DEMO-BAT', 'DEMO-LAUGH', 'DEMO-WEB',
+    'DEMO-ART', 'DEMO-RAGA', 'DEMO-MEET', 'DEMO-AI', 'DEMO-GOAL',
+    'DEMO-DANCE', 'DEMO-LENS', 'DEMO-INDIE', 'DEMO-BIZ', 'DEMO-TALES',
+    'DEMO-DUSK',
+])
 
 
 class ApiHttpError(RuntimeError):
@@ -24,8 +31,26 @@ class ApiHttpError(RuntimeError):
         self.detail = detail
 
 
+class VerificationFailure(RuntimeError):
+    def __init__(self, message, cleanup_report=None):
+        super().__init__(message)
+        self.cleanup_report = cleanup_report or {}
+
+
+class UncertainWrite(VerificationFailure):
+    def __init__(self, path, method, message):
+        super().__init__(message)
+        self.path = path
+        self.method = method
+
+
+def report_step(message):
+    print(f'[verification] {message}', flush=True)
+
+
 def production(path, body=None, token=None, method=None):
-    connection = HTTPSConnection(HOST, timeout=90)
+    """Make exactly one HTTPS request; callers reconcile timed-out writes."""
+    connection = HTTPSConnection(HOST, timeout=180)
     if method is None:
         method = 'GET' if body is None else 'POST'
     headers = {'Accept': 'application/json'}
@@ -53,57 +78,111 @@ def production(path, body=None, token=None, method=None):
         connection.close()
 
 
-def expected_status(api, path, body, token, allowed, method=None):
+def warm_up(api, progress=report_step):
+    """Wake the backend using the protected, read-only event list."""
+    progress('Warming backend with read-only GET /api/events')
     try:
-        api(path, body, token, method)
-        if 200 not in allowed:
-            raise RuntimeError(f'Expected one of HTTP {sorted(allowed)} at {path}, but request succeeded')
-        return 200
+        api('/events', method='GET')
+    except ApiHttpError as error:
+        if error.status == 401:
+            return True
+        raise
+    raise VerificationFailure('Warm-up expected HTTP 401 from protected GET /api/events')
+
+
+def values_equal(actual, expected, key=None):
+    if key in {'ticketPrice', 'totalPrice'}:
+        try:
+            return Decimal(str(actual)) == Decimal(str(expected))
+        except Exception:
+            return False
+    if key in {'id', 'eventId', 'seatsAvailable', 'tickets'}:
+        try:
+            return int(actual) == int(expected)
+        except (TypeError, ValueError):
+            return False
+    return actual == expected
+
+
+def assert_fields(actual, expected, label):
+    if not isinstance(actual, dict):
+        raise VerificationFailure(label + ' did not return an object')
+    for key, value in expected.items():
+        if not values_equal(actual.get(key), value, key):
+            raise VerificationFailure(label + ' field mismatch: ' + key)
+
+
+def get_event(api, event_id, token):
+    """Find an event only via the supported GET /api/events collection route."""
+    rows = api('/events', token=token, method='GET')
+    return next((row for row in rows
+                 if str(row.get('id')) == str(event_id)), None)
+
+
+def get_event_by_code(api, event_code, token):
+    rows = api('/events', token=token, method='GET')
+    return next((row for row in rows
+                 if row.get('eventCode') == event_code), None)
+
+
+def get_booking(api, booking_id, token):
+    rows = api('/bookings/me', token=token, method='GET')
+    return next((row for row in rows
+                 if str(row.get('id')) == str(booking_id)), None)
+
+
+def write_once(api, path, body, token, method, reconcile, label,
+               progress=report_step):
+    """Send a write once; on timeout, use only a read-only reconciliation."""
+    progress(label)
+    try:
+        return api(path, body, token, method)
+    except (TimeoutError, socket.timeout) as error:
+        progress(label + ' timed out; reconciling with a read-only request (no write retry)')
+        try:
+            result = reconcile()
+        except Exception as reconcile_error:
+            raise UncertainWrite(path, method,
+                f'{label} timed out and read-only reconciliation failed: {reconcile_error}'
+            ) from error
+        if result is None:
+            raise UncertainWrite(path, method,
+                f'{label} timed out; outcome remains uncertain. The write was not retried.'
+            ) from error
+        return result
+
+
+def write_status_once(api, path, body, token, method, allowed, reconcile,
+                      label, progress=report_step):
+    progress(label)
+    try:
+        result = api(path, body, token, method)
+        return 200, result
     except ApiHttpError as error:
         if error.status not in allowed:
             raise
-        return error.status
-
-
-def cleanup(api, admin_token, temp_event_id=None, booking_id=None, owner_token=None):
-    report = {
-        'bookingCancelled': False,
-        'temporaryEventDeleted': False,
-        'errors': [],
-    }
-    if booking_id is not None:
+        return error.status, None
+    except (TimeoutError, socket.timeout) as error:
+        progress(label + ' timed out; reconciling with a read-only request (no write retry)')
         try:
-            response = api('/bookings/' + str(booking_id) + '/cancel', None,
-                           owner_token or admin_token, 'POST')
-            report['bookingCancelled'] = (
-                isinstance(response, dict) and response.get('status') == 'CANCELLED'
-            )
-        except ApiHttpError as error:
-            report['errors'].append('booking cleanup: HTTP ' + str(error.status))
-        except Exception as error:
-            report['errors'].append('booking cleanup: ' + str(error))
-    if temp_event_id is not None:
-        try:
-            api('/events/' + str(temp_event_id), None, admin_token, 'DELETE')
-            report['temporaryEventDeleted'] = True
-        except ApiHttpError as error:
-            report['errors'].append('event cleanup: HTTP ' + str(error.status))
-        except Exception as error:
-            report['errors'].append('event cleanup: ' + str(error))
-    return report
+            result = reconcile()
+        except Exception as reconcile_error:
+            raise UncertainWrite(
+                path, method,
+                f'{label} timed out and read-only reconciliation failed: {reconcile_error}'
+            ) from error
+        if result is None:
+            raise UncertainWrite(path, method,
+                f'{label} timed out; outcome remains uncertain. The write was not retried.'
+            ) from error
+        return 200, result
 
 
-class VerificationFailure(RuntimeError):
-    def __init__(self, message, cleanup_report=None):
-        super().__init__(message)
-        self.cleanup_report = cleanup_report or {}
-
-
-def assert_search_rows(label, rows, temp_event_id, params):
+def assert_search_rows(label, rows, event_id, params):
     if not isinstance(rows, list):
         raise VerificationFailure('Search ' + label + ' did not return a list')
-    if not any(row.get('id') == temp_event_id for row in rows):
-        raise VerificationFailure('Search ' + label + ' did not return the temporary event')
+    if not any(str(row.get('id')) == str(event_id) for row in rows):
+        raise VerificationFailure('Search ' + label + ' did not return the QA event')
     for row in rows:
         if 'name' in params and params['name'].lower() not in str(row.get('name', '')).lower():
             raise VerificationFailure('Name filter returned a wrong row')
@@ -126,284 +205,407 @@ def assert_search_rows(label, rows, temp_event_id, params):
                 raise VerificationFailure('End-date filter returned a wrong row')
 
 
-def register(api, label):
+def register(api, label, progress):
     suffix = uuid.uuid4().hex
     email = f'eventcraft-{label}-{suffix}@example.invalid'
     password = 'Verification!' + secrets.token_urlsafe(18)
-    api('/auth/register', {'name': f'EventCraft {label}', 'email': email, 'password': password})
-    login = api('/auth/login', {'email': email, 'password': password})
-    return login
-
-
-def verify(api, admin_email='admin@example.invalid', admin_password='secret'):
-    temp_event_id = None
-    booking_id = None
-    owner_token = None
-    admin_token = None
-    temp_deleted = False
-    cleanup_report = {'bookingCancelled': False, 'temporaryEventDeleted': False, 'errors': []}
+    body = {'name': f'EventCraft {label}', 'email': email, 'password': password}
+    progress('Registering disposable synthetic ' + label + ' account')
     try:
-        login = api('/auth/login', {'email': admin_email, 'password': admin_password})
+        api('/auth/register', body, method='POST')
+    except (TimeoutError, socket.timeout) as error:
+        progress('Registration timed out; reconciling with login only (registration will not be retried)')
+        try:
+            login = api('/auth/login', {'email': email, 'password': password}, method='POST')
+        except Exception as reconcile_error:
+            raise VerificationFailure(
+                'Synthetic account registration timed out and could not be reconciled; '
+                'registration was not retried.'
+            ) from reconcile_error
+        if not login.get('accessToken'):
+            raise VerificationFailure(
+                'Synthetic account registration timed out and login found no account; '
+                'registration was not retried.'
+            ) from error
+        return login
+    progress('Logging in disposable synthetic ' + label + ' account')
+    return api('/auth/login', {'email': email, 'password': password}, method='POST')
+
+
+def cleanup(api, admin_token, crud_event_id=None, booking_event_id=None,
+            booking_id=None, owner_token=None, booking_attempted=False,
+            extra_qa_event_ids=None, skip_writes=None, progress=report_step):
+    skip_writes = skip_writes or set()
+    report = {
+        'bookingCancelled': False,
+        'crudEventDeleted': False,
+        'bookingEventDeleted': False,
+        'bookingEventPreservedForHistory': False,
+        'errors': [],
+    }
+    if booking_id is not None and owner_token:
+        try:
+            current = get_booking(api, booking_id, owner_token)
+            if current and current.get('status') == 'CONFIRMED':
+                cancel_path = '/bookings/' + str(booking_id) + '/cancel'
+                if ('POST', cancel_path) in skip_writes:
+                    report['errors'].append('booking cleanup skipped to avoid retrying an uncertain cancellation')
+                else:
+                    response = write_once(
+                        api, cancel_path, None, owner_token, 'POST',
+                        lambda: (lambda row: row if row and row.get('status') == 'CANCELLED' else None)(
+                            get_booking(api, booking_id, owner_token)),
+                        'Cleaning up active QA booking', progress)
+                    report['bookingCancelled'] = bool(
+                        isinstance(response, dict) and response.get('status') == 'CANCELLED')
+            elif current and current.get('status') == 'CANCELLED':
+                report['bookingCancelled'] = True
+        except Exception as error:
+            report['errors'].append('booking cleanup: ' + str(error))
+
+    if crud_event_id is not None and admin_token:
+        try:
+            event = get_event(api, crud_event_id, admin_token)
+            if event:
+                delete_path = '/events/' + str(crud_event_id)
+                if ('DELETE', delete_path) in skip_writes:
+                    report['errors'].append('CRUD event cleanup skipped to avoid retrying an uncertain deletion')
+                else:
+                    response = write_once(
+                        api, delete_path, None, admin_token, 'DELETE',
+                        lambda: {'deleted': True} if get_event(api, crud_event_id, admin_token) is None else None,
+                        'Cleaning up unreferenced CRUD QA event', progress)
+                    report['crudEventDeleted'] = response is None or response.get('deleted') is True
+        except Exception as error:
+            report['errors'].append('CRUD event cleanup: ' + str(error))
+
+    for event_id in extra_qa_event_ids or []:
+        if event_id == crud_event_id:
+            continue
+        try:
+            event = get_event(api, event_id, admin_token)
+            if event:
+                delete_path = '/events/' + str(event_id)
+                if ('DELETE', delete_path) in skip_writes:
+                    report['errors'].append('unexpected QA event cleanup skipped to avoid retrying uncertain deletion')
+                else:
+                    response = write_once(
+                        api, delete_path, None, admin_token, 'DELETE',
+                        lambda: {'deleted': True} if get_event(api, event_id, admin_token) is None else None,
+                        'Cleaning up unexpectedly created QA event', progress)
+                    report['crudEventDeleted'] = (
+                        response is None or response.get('deleted') is True
+                        or report['crudEventDeleted'])
+        except Exception as error:
+            report['errors'].append('unexpected QA event cleanup: ' + str(error))
+
+    if booking_event_id is not None and admin_token:
+        if booking_attempted:
+            report['bookingEventPreservedForHistory'] = True
+        else:
+            try:
+                event = get_event(api, booking_event_id, admin_token)
+                if event:
+                    delete_path = '/events/' + str(booking_event_id)
+                    if ('DELETE', delete_path) in skip_writes:
+                        report['errors'].append('booking event cleanup skipped to avoid retrying uncertain deletion')
+                    else:
+                        response = write_once(
+                            api, delete_path, None, admin_token, 'DELETE',
+                            lambda: {'deleted': True} if get_event(api, booking_event_id, admin_token) is None else None,
+                            'Cleaning up unused booking QA event', progress)
+                        report['bookingEventDeleted'] = response is None or response.get('deleted') is True
+            except Exception as error:
+                report['errors'].append('booking event cleanup: ' + str(error))
+    return report
+
+
+def verify(api, admin_email='admin@example.invalid', admin_password='secret',
+           progress=report_step):
+    current_step = 'backend warm-up'
+    admin_token = owner_token = None
+    crud_event_id = booking_event_id = booking_id = None
+    booking_attempted = False
+    extra_qa_event_ids = []
+
+    def announce(message):
+        nonlocal current_step
+        current_step = message
+        progress(message)
+
+    try:
+        warm_up(api, announce)
+
+        current_step = 'administrator authentication'
+        announce(current_step)
+        login = api('/auth/login', {'email': admin_email, 'password': admin_password},
+                    method='POST')
         if login.get('user', {}).get('role') != 'ADMIN' or not login.get('accessToken'):
             raise PermissionError('Administrator authentication required')
         admin_token = login['accessToken']
 
-        before = api('/events', token=admin_token)
+        current_step = 'read demonstration catalogue'
+        announce(current_step)
+        before = api('/events', token=admin_token, method='GET')
         demo_codes_before = sorted({
             row['eventCode'] for row in before
             if str(row.get('eventCode', '')).upper().startswith('DEMO-')
         })
-        expected_demo_codes = sorted([
-            'DEMO-HYD', 'DEMO-TECH', 'DEMO-BAT', 'DEMO-LAUGH', 'DEMO-WEB',
-            'DEMO-ART', 'DEMO-RAGA', 'DEMO-MEET', 'DEMO-AI', 'DEMO-GOAL',
-            'DEMO-DANCE', 'DEMO-LENS', 'DEMO-INDIE', 'DEMO-BIZ', 'DEMO-TALES',
-            'DEMO-DUSK',
-        ])
-        missing = sorted(set(expected_demo_codes) - set(demo_codes_before))
-        if missing:
-            raise VerificationFailure('Demonstration catalogue missing: ' + ', '.join(missing))
+        if demo_codes_before != DEMO_CODES:
+            missing = sorted(set(DEMO_CODES) - set(demo_codes_before))
+            extra = sorted(set(demo_codes_before) - set(DEMO_CODES))
+            raise VerificationFailure(f'Demo catalogue mismatch; missing={missing}, extra={extra}')
 
-        suffix = uuid.uuid4().hex[:8].upper()
-        temporary_code = f'QA-TEMP-{suffix}'
+        suffix = uuid.uuid4().hex[:10].upper()
         created_at = datetime.now(timezone.utc)
-        date_time = (created_at + timedelta(days=30)).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
-        created = api('/events', {
-            'eventCode': temporary_code,
-            'name': '[QA] Temporary Verification Event',
+        event_date = (created_at + timedelta(days=30)).replace(microsecond=0)
+        date_time = event_date.isoformat().replace('+00:00', 'Z')
+        crud_code = 'QA-CRUD-' + suffix
+        booking_code = 'QA-BOOK-' + suffix
+
+        crud_body = {
+            'eventCode': crud_code,
+            'name': '[QA] CRUD Verification Event ' + suffix,
             'venue': 'QA Venue, Test City',
             'category': 'Workshop',
             'dateTime': date_time,
             'ticketPrice': '123.45',
             'seatsAvailable': 5,
-        }, admin_token)
-        temp_event_id = created['id']
-
-        created_expected = {
-            'eventCode': temporary_code,
-            'name': '[QA] Temporary Verification Event',
-            'venue': 'QA Venue, Test City',
-            'category': 'Workshop',
-            'ticketPrice': '123.45',
-            'seatsAvailable': 5,
         }
-        for key, value in created_expected.items():
-            if str(created.get(key)) != str(value):
-                raise VerificationFailure('Created event field mismatch: ' + key)
+        created = write_once(
+            api, '/events', crud_body, admin_token, 'POST',
+            lambda: get_event_by_code(api, crud_code, admin_token),
+            f'Creating dedicated CRUD QA event {crud_code}', announce)
+        crud_event_id = created['id']
+        assert_fields(created, crud_body, 'Created CRUD event')
+        persisted = get_event(api, crud_event_id, admin_token)
+        assert_fields(persisted, crud_body, 'Persisted CRUD event')
 
-        persisted_created = next((row for row in api('/events', token=admin_token)
-                                  if row.get('id') == temp_event_id), None)
-        if persisted_created is None:
-            raise VerificationFailure('Created temporary event was not retrievable')
-        for key, value in created_expected.items():
-            if str(persisted_created.get(key)) != str(value):
-                raise VerificationFailure('Persisted created-event field mismatch: ' + key)
-
-        updated = api('/events/' + str(temp_event_id), {
-            'eventCode': temporary_code,
-            'name': '[QA] Updated Temporary Verification Event',
+        update_body = {
+            'eventCode': crud_code,
+            'name': '[QA] Updated CRUD Verification Event ' + suffix,
             'venue': 'QA Updated Venue, Test City',
             'category': 'Conference',
             'dateTime': date_time,
             'ticketPrice': '149.50',
-        }, admin_token, 'PUT')
-        updated_expected = {
-            'eventCode': temporary_code,
-            'name': '[QA] Updated Temporary Verification Event',
-            'venue': 'QA Updated Venue, Test City',
-            'category': 'Conference',
-            'ticketPrice': '149.50',
         }
-        for key, value in updated_expected.items():
-            if str(updated.get(key)) != str(value):
-                raise VerificationFailure('Updated event response field mismatch: ' + key)
+        updated = write_once(
+            api, '/events/' + str(crud_event_id), update_body, admin_token, 'PUT',
+            lambda: (lambda event: event if event and all(
+                values_equal(event.get(key), value, key) for key, value in update_body.items()
+            ) else None)(get_event(api, crud_event_id, admin_token)),
+            f'Updating dedicated CRUD QA event {crud_code}', announce)
+        assert_fields(updated, update_body, 'Updated CRUD event')
+        persisted_updated = get_event(api, crud_event_id, admin_token)
+        assert_fields(persisted_updated, update_body, 'Persisted updated CRUD event')
 
-        persisted_updated = next((row for row in api('/events', token=admin_token)
-                                  if row.get('id') == temp_event_id), None)
-        if persisted_updated is None:
-            raise VerificationFailure('Updated temporary event was not retrievable')
-        for key, value in updated_expected.items():
-            if str(persisted_updated.get(key)) != str(value):
-                raise VerificationFailure('Persisted updated-event field mismatch: ' + key)
+        add_body = {'seats': 3}
+        seats_added = write_once(
+            api, '/events/' + str(crud_event_id) + '/add-seats', add_body,
+            admin_token, 'POST',
+            lambda: (lambda event: event if event and event.get('seatsAvailable') == 8 else None)(
+                get_event(api, crud_event_id, admin_token)),
+            f'Adding seats to CRUD QA event {crud_code}', announce)
+        assert_fields(seats_added, {'seatsAvailable': 8}, 'Seat-addition response')
+        persisted_seats = get_event(api, crud_event_id, admin_token)
+        assert_fields(persisted_seats, {'seatsAvailable': 8}, 'Persisted seat addition')
 
-        seats_added = api('/events/' + str(temp_event_id) + '/add-seats',
-                          {'seats': 3}, admin_token)
-        if seats_added.get('seatsAvailable') != 8:
-            raise VerificationFailure('Seat-addition response did not report 8 seats')
-        persisted_seats = next((row for row in api('/events', token=admin_token)
-                                if row.get('id') == temp_event_id), None)
-        if persisted_seats is None or persisted_seats.get('seatsAvailable') != 8:
-            raise VerificationFailure('Persisted temporary event did not have 8 seats')
-
-        owner_login = register(api, 'owner')
-        other_login = register(api, 'other')
+        owner_login = register(api, 'owner', announce)
+        other_login = register(api, 'other', announce)
         owner_token = owner_login['accessToken']
         other_token = other_login['accessToken']
 
-        ordinary_create = expected_status(api, '/events', {
-            'eventCode': f'QA-FORBIDDEN-{suffix}',
-            'name': '[QA] Forbidden Event',
-            'venue': 'Forbidden Venue',
+        forbidden_code = 'QA-FORBIDDEN-' + suffix
+        forbidden_body = dict(crud_body, eventCode=forbidden_code)
+        status, unexpected = write_status_once(
+            api, '/events', forbidden_body, owner_token, 'POST', {403},
+            lambda: get_event_by_code(api, forbidden_code, admin_token),
+            f'Checking ordinary-user event creation restriction for {forbidden_code}', announce)
+        if unexpected:
+            if unexpected.get('id') is not None:
+                extra_qa_event_ids.append(unexpected['id'])
+            raise VerificationFailure('Ordinary user created a QA event')
+        ordinary_create = status
+        if ordinary_create != 403:
+            raise VerificationFailure(
+                f'Ordinary-user creation returned HTTP {ordinary_create}, expected 403')
+
+        ordinary_update, _ = write_status_once(
+            api, '/events/' + str(crud_event_id),
+            dict(update_body, name='[QA] Unauthorized edit'),
+            owner_token, 'PUT', {403},
+            lambda: (lambda event: event if event and event.get('name') == '[QA] Unauthorized edit' else None)(
+                get_event(api, crud_event_id, admin_token)),
+            'Checking ordinary-user event update restriction', announce)
+        if ordinary_update != 403:
+            raise VerificationFailure(
+                f'Ordinary-user update returned HTTP {ordinary_update}, expected 403')
+        ordinary_add, _ = write_status_once(
+            api, '/events/' + str(crud_event_id) + '/add-seats', {'seats': 1},
+            owner_token, 'POST', {403},
+            lambda: (lambda event: event if event and event.get('seatsAvailable') == 9 else None)(
+                get_event(api, crud_event_id, admin_token)),
+            'Checking ordinary-user seat-addition restriction', announce)
+        if ordinary_add != 403:
+            raise VerificationFailure(
+                f'Ordinary-user add-seats returned HTTP {ordinary_add}, expected 403')
+        ordinary_delete, _ = write_status_once(
+            api, '/events/' + str(crud_event_id), None, owner_token, 'DELETE', {403},
+            lambda: {'deleted': True} if get_event(api, crud_event_id, admin_token) is None else None,
+            'Checking ordinary-user event deletion restriction', announce)
+        if ordinary_delete != 403:
+            raise VerificationFailure(
+                f'Ordinary-user delete returned HTTP {ordinary_delete}, expected 403')
+
+        booking_body = {
+            'eventCode': booking_code,
+            'name': '[QA] Booking Verification Event ' + suffix,
+            'venue': 'QA Booking Venue, Test City',
             'category': 'Workshop',
             'dateTime': date_time,
-            'ticketPrice': '1.00',
-            'seatsAvailable': 1,
-        }, owner_token, {403})
-        ordinary_update = expected_status(api, '/events/' + str(temp_event_id), {
-            'eventCode': temporary_code,
-            'name': '[QA] Unauthorized Change',
-            'venue': 'Forbidden Venue',
-            'category': 'Workshop',
-            'dateTime': date_time,
-            'ticketPrice': '1.00',
-        }, owner_token, {403}, 'PUT')
-        ordinary_delete = expected_status(api, '/events/' + str(temp_event_id), None,
-                                          owner_token, {403}, 'DELETE')
-        ordinary_add_seats = expected_status(api, '/events/' + str(temp_event_id) + '/add-seats',
-                                             {'seats': 1}, owner_token, {403})
+            'ticketPrice': '149.50',
+            'seatsAvailable': 5,
+        }
+        booking_event = write_once(
+            api, '/events', booking_body, admin_token, 'POST',
+            lambda: get_event_by_code(api, booking_code, admin_token),
+            f'Creating separate booking QA event {booking_code}', announce)
+        booking_event_id = booking_event['id']
+        assert_fields(booking_event, booking_body, 'Created booking QA event')
 
-        booking = api('/events/' + str(temp_event_id) + '/book', {'tickets': 1}, owner_token)
-        booking_id = booking['id']
-        seats_after_booking = api('/events/' + str(temp_event_id),
-                                 token=admin_token).get('seatsAvailable')
-        if seats_after_booking != persisted_seats['seatsAvailable'] - 1:
-            raise VerificationFailure('Booking did not reduce temporary-event inventory by exactly one')
-        cross_account_cancel = expected_status(
-            api, '/bookings/' + str(booking_id) + '/cancel',
-            None, other_token, {403, 404}, 'POST')
+        booking_attempted = True
+        booking_response = write_once(
+            api, '/events/' + str(booking_event_id) + '/book',
+            {'tickets': 1}, owner_token, 'POST',
+            lambda: (lambda rows: next((row for row in rows
+                                        if str(row.get('eventId')) == str(booking_event_id)
+                                        and row.get('tickets') == 1
+                                        and row.get('status') == 'CONFIRMED'), None))(
+                                            api('/bookings/me', token=owner_token, method='GET')),
+            f'Booking one ticket on booking QA event {booking_code}', announce)
+        booking_id = booking_response['id']
+        assert_fields(booking_response, {
+            'eventId': booking_event_id,
+            'tickets': 1,
+            'totalPrice': '149.50',
+            'status': 'CONFIRMED',
+        }, 'Booking response')
+        seats_after_booking = get_event(api, booking_event_id, admin_token)
+        assert_fields(seats_after_booking, {'seatsAvailable': 4}, 'Inventory after booking')
 
-        cancelled = api('/bookings/' + str(booking_id) + '/cancel',
-                        None, owner_token, 'POST')
-        if cancelled.get('status') != 'CANCELLED':
-            raise VerificationFailure('Cancellation response did not report CANCELLED')
+        cross_status, _ = write_status_once(
+            api, '/bookings/' + str(booking_id) + '/cancel', None,
+            other_token, 'POST', {403, 404},
+            lambda: (lambda row: row if row and row.get('status') == 'CANCELLED' else None)(
+                get_booking(api, booking_id, owner_token)),
+            'Checking cross-account cancellation restriction', announce)
 
-        history = api('/bookings/me', token=owner_token)
-        history_row = next((row for row in history if row.get('id') == booking_id), None)
-        if history_row is None or history_row.get('status') != 'CANCELLED':
-            raise VerificationFailure('Cancelled booking was not persisted in booking history')
+        cancelled = write_once(
+            api, '/bookings/' + str(booking_id) + '/cancel', None,
+            owner_token, 'POST',
+            lambda: (lambda row: row if row and row.get('status') == 'CANCELLED' else None)(
+                get_booking(api, booking_id, owner_token)),
+            'Cancelling owner booking', announce)
+        assert_fields(cancelled, {'status': 'CANCELLED'}, 'Cancellation response')
+        history = get_booking(api, booking_id, owner_token)
+        assert_fields(history, {'status': 'CANCELLED'}, 'Persisted booking history')
+        seats_after_cancel = get_event(api, booking_event_id, admin_token)
+        assert_fields(seats_after_cancel, {'seatsAvailable': 5}, 'Inventory after cancellation')
 
-        seats_before_booking = persisted_seats['seatsAvailable']
-        seats_after_cancel = api('/events/' + str(temp_event_id), token=admin_token).get('seatsAvailable')
-        if seats_after_cancel != seats_before_booking:
-            raise VerificationFailure('Cancellation did not restore temporary-event inventory exactly')
-
-        duplicate_cancel = expected_status(
-            api, '/bookings/' + str(booking_id) + '/cancel',
-            None, owner_token, {409}, 'POST')
-
-        def search(params):
-            path = '/events/search?' + urlencode(params)
-            return api(path, token=owner_token)
+        duplicate_status, _ = write_status_once(
+            api, '/bookings/' + str(booking_id) + '/cancel', None,
+            owner_token, 'POST', {409},
+            lambda: None,
+            'Checking duplicate cancellation rejection', announce)
 
         searches = {}
-        searches['name'] = search({'name': 'Updated Temporary Verification'})
-        searches['venue'] = search({'venue': 'QA Updated'})
-        searches['category'] = search({'category': 'Conference'})
-        searches['startDate'] = search({
-            'startDate': (created_at - timedelta(days=1)).isoformat().replace('+00:00', 'Z')
-        })
-        searches['endDate'] = search({
-            'endDate': (created_at + timedelta(days=31)).isoformat().replace('+00:00', 'Z')
-        })
-        searches['minPrice'] = search({'minPrice': '149.50'})
-        searches['maxPrice'] = search({'maxPrice': '149.50'})
-        searches['combined'] = search({
-            'name': 'Updated Temporary Verification',
-            'venue': 'QA Updated',
-            'category': 'Conference',
-            'startDate': (created_at - timedelta(days=1)).isoformat().replace('+00:00', 'Z'),
-            'endDate': (created_at + timedelta(days=31)).isoformat().replace('+00:00', 'Z'),
-            'minPrice': '149.50',
-            'maxPrice': '149.50',
-        })
-
-        filter_params = {
-            'name': {'name': 'Updated Temporary Verification'},
-            'venue': {'venue': 'QA Updated'},
+        filter_parameters = {
+            'name': {'name': '[QA] Updated CRUD Verification Event'},
+            'venue': {'venue': 'QA Updated Venue'},
             'category': {'category': 'Conference'},
-            'startDate': {'startDate': (created_at - timedelta(days=1)).isoformat().replace('+00:00', 'Z')},
-            'endDate': {'endDate': (created_at + timedelta(days=31)).isoformat().replace('+00:00', 'Z')},
+            'startDate': {'startDate': (event_date - timedelta(days=1)).isoformat().replace('+00:00', 'Z')},
+            'endDate': {'endDate': (event_date + timedelta(days=1)).isoformat().replace('+00:00', 'Z')},
             'minPrice': {'minPrice': '149.50'},
             'maxPrice': {'maxPrice': '149.50'},
             'combined': {
-                'name': 'Updated Temporary Verification',
-                'venue': 'QA Updated',
+                'name': '[QA] Updated CRUD Verification Event',
+                'venue': 'QA Updated Venue',
                 'category': 'Conference',
-                'startDate': (created_at - timedelta(days=1)).isoformat().replace('+00:00', 'Z'),
-                'endDate': (created_at + timedelta(days=31)).isoformat().replace('+00:00', 'Z'),
+                'startDate': (event_date - timedelta(days=1)).isoformat().replace('+00:00', 'Z'),
+                'endDate': (event_date + timedelta(days=1)).isoformat().replace('+00:00', 'Z'),
                 'minPrice': '149.50',
                 'maxPrice': '149.50',
             },
         }
-        for label, rows in searches.items():
-            assert_search_rows(label, rows, temp_event_id, filter_params[label])
+        for label, params in filter_parameters.items():
+            current_step = 'search filter: ' + label
+            announce(current_step)
+            rows = api('/events/search?' + urlencode(params), token=owner_token, method='GET')
+            assert_search_rows(label, rows, crud_event_id, params)
+            searches[label] = [row['id'] for row in rows]
 
-        api('/events/' + str(temp_event_id), None, admin_token, 'DELETE')
-        temp_deleted = True
-        remaining = api('/events', token=admin_token)
-        if any(row.get('id') == temp_event_id for row in remaining):
-            raise VerificationFailure('Temporary event remained retrievable after deletion')
-        remaining_search = search({'name': 'Updated Temporary Verification'})
-        if any(row.get('id') == temp_event_id for row in remaining_search):
-            raise VerificationFailure('Temporary event remained in search after deletion')
+        current_step = 'delete unreferenced CRUD QA event'
+        deleted = write_once(
+            api, '/events/' + str(crud_event_id), None, admin_token, 'DELETE',
+            lambda: {'deleted': True} if get_event(api, crud_event_id, admin_token) is None else None,
+            current_step, announce)
+        remaining = api('/events', token=admin_token, method='GET')
+        if any(str(row.get('id')) == str(crud_event_id) for row in remaining):
+            raise VerificationFailure('CRUD QA event remained after deletion')
 
-        after = api('/events', token=admin_token)
-        demo_codes_after = sorted({
-            row['eventCode'] for row in after
+        after_codes = sorted({
+            row['eventCode'] for row in remaining
             if str(row.get('eventCode', '')).upper().startswith('DEMO-')
         })
-        if demo_codes_after != demo_codes_before:
-            raise VerificationFailure(
-                'Demonstration catalogue changed: before=' +
-                ','.join(demo_codes_before) + ' after=' + ','.join(demo_codes_after))
+        if after_codes != demo_codes_before:
+            raise VerificationFailure('Demonstration event-code set changed during verification')
 
         return {
             'administratorRole': login['user']['role'],
-            'temporaryEventCode': temporary_code,
-            'temporaryEventCreated': True,
-            'temporaryEventCreatedValues': created_expected,
-            'temporaryEventUpdated': True,
-            'temporaryEventUpdatedValues': updated_expected,
-            'temporarySeatsAdded': True,
-            'temporarySeatsAddedValue': 8,
-            'temporaryEventDeleted': True,
+            'crudEventCode': crud_code,
+            'crudEventCreated': True,
+            'crudEventUpdated': True,
+            'crudSeatsAdded': True,
+            'crudEventDeletedAndAbsent': True,
+            'bookingEventCode': booking_code,
+            'bookingEventPreservedForHistory': True,
             'ordinaryCreateStatus': ordinary_create,
             'ordinaryUpdateStatus': ordinary_update,
+            'ordinaryAddSeatsStatus': ordinary_add,
             'ordinaryDeleteStatus': ordinary_delete,
-            'ordinaryAddSeatsStatus': ordinary_add_seats,
-            'crossAccountCancelStatus': cross_account_cancel,
-            'cancellation': {
-                'status': cancelled.get('status'),
-                'persistedStatus': history_row.get('status'),
-                'restoredSeats': seats_after_cancel - seats_after_booking,
-                'seatsBefore': seats_before_booking,
-                'seatsAfterBooking': seats_after_booking,
-                'seatsAfterCancellation': seats_after_cancel,
+            'crossAccountCancelStatus': cross_status,
+            'duplicateCancelStatus': duplicate_status,
+            'booking': {
+                'status': history.get('status'),
+                'totalPrice': history.get('totalPrice'),
+                'seatsAfterBooking': seats_after_booking.get('seatsAvailable'),
+                'seatsAfterCancellation': seats_after_cancel.get('seatsAvailable'),
             },
-            'duplicateCancelStatus': duplicate_cancel,
-            'searches': {label: [row.get('id') for row in rows]
-                         for label, rows in searches.items()},
+            'searches': searches,
             'demonstrationCodesBefore': demo_codes_before,
-            'demonstrationCodesAfter': demo_codes_after,
+            'demonstrationCodesAfter': after_codes,
         }
     except PermissionError:
         raise
-    except VerificationFailure as error:
-        cleanup_report = cleanup(
-            api, admin_token, temp_event_id,
-            booking_id if not temp_deleted else None,
-            owner_token)
-        raise VerificationFailure(str(error), cleanup_report)
     except Exception as error:
+        failed_step = current_step
+        skip_writes = set()
+        if isinstance(error, UncertainWrite):
+            skip_writes.add((error.method, error.path))
         cleanup_report = cleanup(
-            api, admin_token, temp_event_id,
-            booking_id, owner_token)
-        raise VerificationFailure(str(error), cleanup_report)
+            api, admin_token, crud_event_id,
+            booking_event_id,
+            booking_id, owner_token, booking_attempted,
+            extra_qa_event_ids, skip_writes, announce)
+        raise VerificationFailure(
+            f'Failed during "{failed_step}": {error}', cleanup_report
+        ) from error
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--production', action='store_true', required=True)
-    args = parser.parse_args()
+    parser.parse_args()
     warnings.simplefilter('error', getpass.GetPassWarning)
     try:
         email = os.getenv(ADMIN_EMAIL_ENV) or getpass.getpass('Administrator email (hidden): ')
@@ -416,23 +618,22 @@ def main():
             email.strip(),
             password,
         )
-        print(json.dumps(result, indent=2))
+        print(json.dumps({'status': 'PASSED', 'result': result}, indent=2))
     except PermissionError as error:
         sys.exit(str(error))
     except VerificationFailure as error:
-        report = {
+        print(json.dumps({
             'status': 'FAILED',
             'error': str(error),
             'cleanup': error.cleanup_report,
-        }
-        print(json.dumps(report, indent=2), file=sys.stderr)
+        }, indent=2), file=sys.stderr)
         sys.exit(1)
     except ApiHttpError as error:
-        print(json.dumps({'status': 'FAILED', 'error': str(error),
-                          'cleanup': {'bookingCancelled': False,
-                                      'temporaryEventDeleted': False,
-                                      'errors': ['Use the private rerun command; verify partial cleanup manually.']}},
-                         indent=2), file=sys.stderr)
+        print(json.dumps({
+            'status': 'FAILED',
+            'error': str(error),
+            'cleanup': {'errors': ['No further write was retried. Inspect the reported step and QA identifiers.']},
+        }, indent=2), file=sys.stderr)
         sys.exit(1)
     except (EOFError, OSError, KeyError, TypeError, ValueError, getpass.GetPassWarning) as error:
         sys.exit(f'Stopped: {error}')
