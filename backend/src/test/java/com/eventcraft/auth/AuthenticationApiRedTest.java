@@ -439,7 +439,13 @@ class AuthenticationApiRedTest {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    static class ProbeEndpoints {
+    static class ProbeEndpoints implements org.springframework.web.servlet.config.annotation.WebMvcConfigurer {
+        @Override
+        public void configurePathMatch(org.springframework.web.servlet.config.annotation.PathMatchConfigurer configurer) {
+            // Keep the original authorization probes on their paths in this context only.
+            configurer.addPathPrefix("/isolated", com.eventcraft.event.EventController.class::equals);
+        }
+
         @Bean
         SecurityProbeController securityProbeController() {
             return new SecurityProbeController();

@@ -1,0 +1,633 @@
+# EVENTCRAFT — PHASE 5: EVENT MANAGEMENT, SEARCH AND FILTERING — GREEN CHECKPOINT
+
+## Your Role
+
+Act as a senior Java software engineer, Spring Boot architect, PostgreSQL database specialist, REST API designer, application security engineer and disciplined Test-Driven Development practitioner.
+
+Continue developing EventCraft for the Incubyte Software Craftsperson Apprenticeship assessment.
+
+Prioritize correctness, maintainability, security, transactional consistency, genuine TDD and pragmatic engineering.
+
+The submission deadline is approaching. Complete the mandatory functionality efficiently without introducing unnecessary complexity.
+
+Read and strictly follow AGENTS.md.
+
+## 1. Current Project Status
+
+Completed milestones:
+
+- Java 21 and Spring Boot 3.5.16.
+- React, Vite and Tailwind CSS foundation.
+- PostgreSQL 17 Docker development database.
+- Isolated PostgreSQL Testcontainers infrastructure.
+- Neon production database configuration.
+- Flyway V1 database migration.
+- User, Event and Booking JPA entities.
+- Spring Data JPA repositories.
+- User registration and login.
+- BCrypt password protection.
+- JWT issuance and validation.
+- Stateless role-based authorization.
+- Secure administrator provisioning.
+- Centralized ProblemDetail error responses.
+
+Verified prerequisite commits:
+
+- 3bf4723 — JPA persistence GREEN.
+- 3ab5640 — Neon production configuration.
+- cf3ec29 — Authentication RED.
+- 5b51058 — Authentication GREEN.
+
+Actual Phase 5 RED results:
+
+- 154 total backend tests executed.
+- 100 passed.
+- 54 failed.
+- Zero execution errors.
+- Zero skipped tests.
+- All original 94 tests passed.
+- New event suite: 60 tests, six passed and 54 failed.
+
+The six passing event tests verify existing authentication and authorization restrictions.
+
+The 54 failures establish that required event endpoints are missing. They do not yet verify downstream event behavior.
+
+The committed event test file is:
+
+backend/src/test/java/com/eventcraft/event/EventApiRedTest.java
+
+The RED checkpoint has been reviewed and approved.
+
+## 2. Current Objective
+
+Implement all six mandatory event-management endpoints:
+
+- Admin event creation.
+- Upcoming event listing.
+- Event search and filtering.
+- Admin event metadata updates.
+- Admin event deletion.
+- Admin seat additions.
+
+Complete the GREEN checkpoint.
+
+Do not implement ticket booking, cancellation or frontend functionality during this phase.
+
+## 3. Mandatory Repository Inspection
+
+Before modifying files:
+
+- Read AGENTS.md and README.md.
+- Inspect Git status and recent commits.
+- Verify that the Phase 5 RED checkpoint is committed.
+- Read EventApiRedTest.java in its entirety.
+- Inspect Event.java and EventRepository.java.
+- Inspect Booking.java and BookingRepository.java.
+- Inspect the complete Flyway V1 migration.
+- Inspect the existing JWT authentication and SecurityFilterChain configuration.
+- Inspect existing ProblemDetail handling.
+- Inspect authentication test-only event route probes.
+- Inspect the existing Testcontainers configuration.
+
+If the RED commit is missing, stop and report it.
+
+Preserve all existing working configurations.
+
+Never display private environment values.
+
+## 4. Required REST API Contract
+
+Implement these endpoints:
+
+POST /api/events
+- ADMIN only.
+- Success: 201 Created.
+
+GET /api/events
+- Authenticated USER or ADMIN.
+- Success: 200 OK.
+
+GET /api/events/search
+- Authenticated USER or ADMIN.
+- Success: 200 OK.
+
+PUT /api/events/{id}
+- ADMIN only.
+- Success: 200 OK.
+
+DELETE /api/events/{id}
+- ADMIN only.
+- Success: 204 No Content.
+
+POST /api/events/{id}/add-seats
+- ADMIN only.
+- Success: 200 OK.
+
+Reuse the existing JWT security infrastructure.
+
+Do not duplicate authentication or authorization logic unnecessarily.
+
+## 5. Event DTOs
+
+Create focused request and response DTOs:
+
+- CreateEventRequest
+- UpdateEventRequest
+- AddSeatsRequest
+- EventResponse
+
+Use Java records where appropriate.
+
+CreateEventRequest fields:
+
+- eventCode
+- name
+- venue
+- category
+- dateTime
+- ticketPrice
+- seatsAvailable
+
+UpdateEventRequest contains editable event metadata but excludes seat inventory.
+
+AddSeatsRequest contains the requested seat quantity.
+
+EventResponse contains:
+
+- id
+- eventCode
+- name
+- venue
+- category
+- dateTime
+- ticketPrice
+- seatsAvailable
+
+Do not serialize persistence entities directly.
+
+Use consistent event response representations across endpoints.
+
+## 6. Event Creation
+
+Implement POST /api/events.
+
+Requirements:
+
+- Generate the database identifier automatically.
+- Require all mandatory fields.
+- Reject blank required text.
+- Trim surrounding whitespace from descriptive text.
+- Normalize event codes using the approved uppercase policy and Locale.ROOT.
+- Preserve flexible event categories.
+- Accept valid timezone-aware timestamps.
+- Use Instant for event timestamps.
+- Use BigDecimal for monetary values.
+- Reject negative prices.
+- Reject values exceeding NUMERIC(19,2) precision or supported scale.
+- Do not silently round invalid monetary values.
+- Permit zero-priced events.
+- Permit zero-seat events.
+- Reject negative, fractional, missing or overflowing seat quantities.
+- Reject duplicate event codes with HTTP 409.
+- Handle concurrent duplicate creation using the database unique constraint.
+- Map only relevant integrity violations to duplicate-code conflicts.
+- Never expose PostgreSQL exception messages.
+
+Administrative creation of historical event records is permitted according to the approved contract.
+
+Historical events must not appear in upcoming discovery.
+
+## 7. Upcoming Event Listing
+
+Implement GET /api/events.
+
+Requirements:
+
+- Return only events starting strictly after the current instant.
+- Exclude past and already-started events.
+- Include future sold-out events.
+- Sort by dateTime ascending, then ID ascending.
+- Return an empty array when no eligible events exist.
+- Use a shared injectable Clock where appropriate.
+- Preserve the deterministic clock contract of the committed tests.
+
+Avoid loading all database records and filtering them in Java when the database can perform the filtering efficiently.
+
+## 8. Search and Filtering
+
+Implement GET /api/events/search.
+
+Support optional parameters:
+
+- name
+- venue
+- category
+- startDate
+- endDate
+- minPrice
+- maxPrice
+
+Required semantics:
+
+- Case-insensitive partial matching for name.
+- Case-insensitive partial matching for venue.
+- Case-insensitive exact matching for category.
+- Inclusive date boundaries.
+- Inclusive price boundaries.
+- AND semantics across provided filters.
+- Ignore omitted filters.
+- Ignore blank text filters.
+- Treat user-supplied SQL wildcard characters such as percent and underscore as literal search text.
+- Exclude past and already-started events.
+- Preserve deterministic chronological ordering.
+- Return an empty array when no results match.
+
+Validation:
+
+- Reject malformed timestamps.
+- Reject reversed date ranges.
+- Reject negative price filters.
+- Reject reversed price ranges.
+- Reject malformed numeric parameters.
+- Follow the committed API contract for monetary precision.
+
+Use parameterized JPA queries or Spring Data JPA Specifications.
+
+Escape LIKE wildcard characters correctly.
+
+Do not concatenate untrusted input into SQL.
+
+Do not introduce external search infrastructure.
+
+## 9. Transactional Event Locking
+
+Introduce a focused EventRepository method that acquires a pessimistic write lock on an event row.
+
+Use a consistent event-row locking strategy for operations that modify or delete event state:
+
+- Event metadata updates.
+- Event deletion.
+- Seat additions.
+
+The future booking and cancellation services must be able to reuse this same locking strategy.
+
+Requirements:
+
+- Acquire the lock inside an active transaction.
+- Read and validate the latest persisted event state.
+- Hold the lock until the transaction completes.
+- Prevent concurrent lost updates.
+- Avoid stale entity state overwriting inventory.
+- Keep transaction boundaries focused and understandable.
+- Do not introduce unnecessary distributed locks.
+
+Use appropriate Spring Data JPA locking support and transactional service methods.
+
+Do not implement booking transactions yet.
+
+## 10. Event Metadata Updates
+
+Implement PUT /api/events/{id}.
+
+Requirements:
+
+- Return 404 for nonexistent events.
+- Acquire the event-row lock.
+- Validate metadata consistently with creation.
+- Normalize the event code.
+- Allow retaining the event's existing code.
+- Reject a code already assigned to another event.
+- Preserve event identity.
+- Preserve createdAt.
+- Refresh updatedAt for actual modifications.
+- Preserve seatsAvailable.
+- Preserve every existing booking's captured total price.
+- Do not permit unrestricted seat inventory replacement.
+- Return the updated EventResponse.
+
+Add controlled entity update methods rather than unrestricted public setters.
+
+Maintain the existing audit timestamp strategy.
+
+Document the separation between metadata updates and inventory changes.
+
+## 11. Event Deletion
+
+Implement DELETE /api/events/{id}.
+
+Requirements:
+
+- Acquire the event-row lock.
+- Return 404 for nonexistent events.
+- Delete an eligible unreferenced event.
+- Return 204 No Content on success.
+- Return 409 Conflict if any confirmed or cancelled booking references the event.
+- Preserve every historical booking.
+- Never use cascading removal of bookings.
+- Retain the existing restrictive foreign keys.
+- Handle foreign-key violations safely where necessary.
+
+A friendly precheck may be used, but the database constraint remains the final integrity guarantee.
+
+Ensure database constraint failures are observed within the appropriate transaction and exception-handling boundaries.
+
+Do not introduce soft deletion or change the existing Flyway migration.
+
+## 12. Adding Seats
+
+Implement POST /api/events/{id}/add-seats.
+
+Example body:
+
+{
+  "seats": 50
+}
+
+Requirements:
+
+- Require a whole number greater than or equal to one.
+- Reject missing, zero, negative and fractional values.
+- Reject quantities exceeding the supported integer range.
+- Reject additions that would overflow the existing seat count.
+- Return 404 for nonexistent events.
+- Acquire the event-row lock.
+- Increase availability using the latest persisted value.
+- Preserve other event metadata.
+- Return the updated EventResponse.
+- Ensure rejected requests leave availability unchanged.
+- Prevent lost updates during concurrent additions.
+
+Be aware that JSON numeric coercion may silently convert fractional values to integers. Explicitly enforce integer semantics without unnecessarily changing unrelated API behavior.
+
+Use safe arithmetic or explicit overflow validation.
+
+Follow the committed tests for the error status associated with invalid quantities.
+
+## 13. API Error Handling
+
+Reuse the existing centralized ProblemDetail infrastructure.
+
+Expected outcomes:
+
+- 201: Created.
+- 200: Successful retrieval or modification.
+- 204: Successful deletion.
+- 400: Invalid input.
+- 401: Missing or invalid authentication.
+- 403: Insufficient privileges.
+- 404: Event not found.
+- 409: Duplicate event code or prohibited deletion.
+
+Extend exception handling only where necessary.
+
+Use safe, descriptive error messages.
+
+Do not expose:
+
+- SQL statements.
+- Stack traces.
+- Internal exception names.
+- Database credentials.
+- JWT secrets.
+
+Do not incorrectly map unrelated database failures to expected business conflicts.
+
+## 14. Feature-Based Architecture
+
+Use the existing package:
+
+com.eventcraft.event
+
+Expected components:
+
+- Event
+- EventRepository
+- EventService
+- EventController
+- CreateEventRequest
+- UpdateEventRequest
+- AddSeatsRequest
+- EventResponse
+
+Add search criteria, specifications or focused exception classes only when justified.
+
+Reuse existing shared validation and error-handling components.
+
+Prefer:
+
+- Constructor injection.
+- Focused transactional services.
+- Clear domain methods.
+- Meaningful names.
+- Small methods.
+- Explicit responsibilities.
+- Simple and maintainable implementation.
+
+Avoid:
+
+- Generic CRUD frameworks.
+- Unnecessary interfaces.
+- Excessive abstraction.
+- Microservices.
+- Complex mapper frameworks.
+- Premature optimization.
+- Unrelated refactoring.
+
+## 15. Authentication Test Probe Compatibility
+
+The existing authentication tests contain test-only authorization probes that use event routes.
+
+Inspect their mappings before introducing production controllers.
+
+Resolve any conflicts with the smallest legitimate test infrastructure change.
+
+Preserve the original authentication and authorization assertions.
+
+Where appropriate, migrate authentication tests to verify real implemented event endpoints while retaining test-only probes for booking routes that are not yet implemented.
+
+Ensure the new event API tests exercise actual production controllers.
+
+Do not remove security assertions merely to make the suite pass.
+
+Do not introduce test-only probe routes into production code.
+
+Clearly document any necessary changes to existing test infrastructure.
+
+## 16. Genuine TDD Integrity
+
+The committed 60 event API tests are the RED contract.
+
+Implement the minimum complete functionality required to make them pass.
+
+Do not:
+
+- Delete tests.
+- Disable tests.
+- Skip failing tests.
+- Weaken assertions.
+- Change expected outcomes merely to obtain passing results.
+- Mock away PostgreSQL integrity.
+- Substitute an in-memory database.
+- Hardcode production behavior around test fixtures.
+- Fabricate execution results.
+- Rewrite Git history.
+
+If a legitimate test defect is identified, explain it before changing its intended behavior.
+
+If additional tests reveal real implementation defects, record their actual failing and passing results transparently.
+
+Do not claim tests were written before implementation when they were added later.
+
+## 17. Verification
+
+First execute the focused event suite from backend:
+
+.\mvnw.cmd -B -ntp "-Dtest=EventApiRedTest" test
+
+Expected baseline:
+
+- 60 tests passed.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+
+Then execute the full backend verification:
+
+.\mvnw.cmd -B -ntp clean verify
+
+Expected baseline:
+
+- Original 94 tests passed.
+- All 60 event tests passed.
+- At least 154 total tests passed.
+- Zero failures.
+- Zero errors.
+- Zero skipped tests.
+- Maven BUILD SUCCESS.
+
+These are expected results, not observed results.
+
+Report actual results only.
+
+Inspect Surefire reports and verify that the event tests now reach their intended business assertions.
+
+Confirm that the suite verifies:
+
+- Event persistence.
+- Duplicate-code conflicts.
+- Concurrent duplicate creation.
+- Request validation.
+- Upcoming event filtering.
+- Literal wildcard handling.
+- Combined search filters.
+- Metadata updates.
+- Historical booking total preservation.
+- Seat inventory preservation.
+- Restrictive event deletion.
+- Integer overflow protection.
+- Concurrent seat additions.
+- USER and ADMIN authorization.
+
+Run git diff --check.
+
+Verify that the private environment files remain ignored and untracked.
+
+## 18. Database and Environment Safety
+
+- Use isolated PostgreSQL Testcontainers for automated tests.
+- Preserve the existing Docker PostgreSQL development database.
+- Do not connect to Neon.
+- Do not launch the production profile.
+- Do not modify the already-applied Flyway V1 migration.
+- Keep Hibernate ddl-auto=validate.
+- Keep Flyway clean disabled.
+- Do not reset database volumes.
+- Do not expose credentials or JWT secrets.
+
+If a genuine database defect requires a migration, explain it before introducing a new migration.
+
+## 19. Documentation and AI Transparency
+
+Update README.md with:
+
+- Implemented event endpoints.
+- Request and response examples.
+- Search parameter semantics.
+- Event deletion policy.
+- Seat management behavior.
+- Transaction and locking decisions.
+- Actual test results.
+- Current project status.
+- Accurate My AI Usage documentation.
+
+Avoid excessive documentation unrelated to this phase.
+
+Preserve complete original AI conversation histories as required by Incubyte.
+
+A saved prompt is not a complete conversation export.
+
+Never fabricate or reconstruct AI transcripts.
+
+Redact credentials, personal information and local file paths only as permitted by the assessment.
+
+## 20. Git Policy
+
+Do not automatically commit or push.
+
+Preserve the committed RED checkpoint.
+
+Do not rewrite Git history.
+
+Provide a suggested GREEN commit message with accurate AI assistance descriptions and applicable co-author trailers:
+
+Co-authored-by: ChatGPT <AI@users.noreply.github.com>
+Co-authored-by: Codex <AI@users.noreply.github.com>
+
+## 21. Out of Scope
+
+Do not implement:
+
+- Ticket booking.
+- Booking cancellation.
+- Payment systems.
+- Frontend pages.
+- Admin frontend.
+- Email notifications.
+- Image upload infrastructure.
+- Microservices.
+- CI/CD.
+- Deployment.
+- Unrelated architectural changes.
+
+## 22. Required GREEN Completion Report
+
+Report:
+
+1. Repository inspection and prerequisite commit verification.
+2. Created and modified files.
+3. Implemented event endpoints.
+4. Request and response contracts.
+5. Validation implementation.
+6. Search and filtering behavior.
+7. Transaction and locking strategy.
+8. Event deletion behavior.
+9. Seat addition and overflow protection.
+10. Authentication probe compatibility changes.
+11. Exact commands executed.
+12. Actual focused event test results.
+13. Actual full Maven verification results.
+14. RED-to-GREEN comparison.
+15. Additional tests and implementation defects discovered, if any.
+16. Database and secret-protection verification.
+17. Warnings and unresolved issues.
+18. Documentation and AI usage updates.
+19. Suggested GREEN Git commit message.
+20. Confirmation that no out-of-scope functionality was implemented.
+
+Complete only this GREEN checkpoint.
+
+Work efficiently and investigate legitimate failures without weakening the test suite.
+
+Stop before implementing booking and cancellation.
+
+Begin with repository inspection.

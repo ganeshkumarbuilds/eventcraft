@@ -12,6 +12,8 @@ Phase 3 has reached persistence Green. The user, event and booking packages cont
 
 Phase 4 has reached authentication Green. Registration creates an ordinary user. Login issues a signed, short-lived JWT. Stateless security protects the approved user and administrator routes. Passwords are BCrypt-hashed, API errors use safe problem responses, CORS is restricted to configured exact origins, and administrator bootstrap is opt-in. The phase adds no event or booking business operations and does not change Flyway V1.
 
+Phase 5 implements authenticated upcoming event discovery and search, plus administrator creation, metadata updates, deletion and seat additions. Ticket booking and cancellation are pending.
+
 ## Technology
 
 The Java 21 backend uses Maven, Spring MVC, Spring Security with OAuth2 resource server and JWT libraries, Spring Data JPA, Hibernate, Jakarta Validation, Flyway, PostgreSQL and springdoc OpenAPI. JUnit Jupiter, Mockito, MockMvc, Testcontainers and JaCoCo support backend testing.
@@ -160,7 +162,7 @@ The token uses Spring Security's JWT support with HS256, a Base64-encoded extern
 | USER or ADMIN | GET /api/events, GET /api/events/search, POST /api/events/{id}/book, GET /api/bookings/me and POST /api/bookings/{id}/cancel |
 | ADMIN | POST /api/events, PUT /api/events/{id}, DELETE /api/events/{id} and POST /api/events/{id}/add-seats |
 
-Spring Security maps the signed role to a ROLE_ authority and denies all other paths, including API documentation. The event and booking paths have test probes only. Booking ownership checks belong to the future service layer. Nimbus validates HS256 signatures and token claims with zero clock skew. Keep clocks synchronized. Role changes take effect on a new login. Previously issued tokens retain their claims until expiry. Refresh and individual token revocation are outside this phase.
+Spring Security maps the signed role to a ROLE_ authority and denies all other paths, including API documentation. Booking and cancellation paths have test probes only. Booking ownership checks belong to the future service layer. Nimbus validates HS256 signatures and token claims with zero clock skew. Keep clocks synchronized. Role changes take effect on a new login. Previously issued tokens retain their claims until expiry. Refresh and individual token revocation are outside this phase.
 
 Bearer authentication uses the Authorization header. Browsers do not automatically attach this credential, so the stateless filter chain disables CSRF protection. Form login and HTTP Basic are inactive. CORS allows exact origins without credentials. Authentication and authorization errors use application/problem+json with type, title, status and detail. An instance path may also be present. Invalid or oversized inputs return 400. Unknown accounts and wrong passwords return the same 401 detail. Missing or invalid tokens return 401 and insufficient privileges return 403.
 
@@ -168,11 +170,11 @@ Bearer authentication uses the Authorization header. Browsers do not automatical
 
 Set `EVENTCRAFT_ADMIN_BOOTSTRAP_ENABLED=true` for one authorized startup. The default is false. When explicitly enabled, require `EVENTCRAFT_ADMIN_BOOTSTRAP_NAME`, `EVENTCRAFT_ADMIN_BOOTSTRAP_EMAIL` and `EVENTCRAFT_ADMIN_BOOTSTRAP_PASSWORD` from a secret manager or private local environment. Fail startup if configuration is incomplete. Create an administrator only if the email is absent, store a BCrypt hash, and never log the supplied password or hash. If the email already belongs to a `USER`, leave that account unchanged; do not elevate it. Verify through a private login that the returned user role is ADMIN. Keep the token private. Set the flag to false, remove the bootstrap credentials and restart. Repeated startup leaves existing accounts intact. This narrow bootstrap has a one-time operational secret-handling cost but avoids a public role-escalation API or hardcoded credentials.
 
-Keep credential verification behind authentication services and a narrowly scoped user-package verifier; do not add a public password-hash accessor to `User`. Use request/response DTOs and focused `ProblemDetail` exception handling. Test-only probe routes exercise authorization on the approved API paths without implementing event or booking business behavior.
+Keep credential verification behind authentication services and a narrowly scoped user-package verifier; do not add a public password-hash accessor to `User`. Use request/response DTOs and focused `ProblemDetail` exception handling. The authentication suite uses its original route probes. Its test-only MVC configuration prefixes the event controller in that context to avoid duplicate mappings. The event suite exercises the real controller with signed JWTs and disposable PostgreSQL.
 
-## Phase 5 event API contract (RED)
+## Phase 5 event API
 
-The proposed event endpoints follow the authorization matrix above. The event suite uses a fixed UTC clock for discovery and real signed test tokens. The existing authentication probes run in a separate test context.
+All routes require a bearer token. USER and ADMIN can read events. Only ADMIN can write.
 
 | Request | Expected success |
 | --- | --- |
@@ -182,9 +184,42 @@ The proposed event endpoints follow the authorization matrix above. The event su
 | DELETE /api/events/{id} | 204 with an empty body |
 | POST /api/events/{id}/add-seats | 200 with the updated event |
 
-Creation takes `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice` and `seatsAvailable`. Responses add the generated `id`. Administrators may record past events. Metadata PUT takes the first six fields and ignores stale seat counts. Additions take a positive integer `seats`. Invalid quantities and integer overflow return 400. Use the same transactional event row lock for metadata and inventory writes. V1 protects unique codes and referenced events, including cancelled bookings. These conflicts return 409. Missing IDs return a 404 problem.
+Creation takes `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice` and `seatsAvailable`. Responses add the generated `id`. Administrators may record past events. Metadata PUT takes the first six fields and ignores stale seat counts. Additions take a positive integer `seats`. Invalid quantities and integer overflow return 400. Metadata updates, deletion and seat additions acquire the same pessimistic write lock on the event row until transaction completion. The lock serializes competing inventory writes. Metadata updates preserve booking totals and the original creation time. V1 protects unique codes and referenced events, including cancelled bookings. These conflicts return 409. Missing IDs return a 404 problem.
 
 Both reads include sold-out events and require a start strictly after now, ordered by start and then ID. Combine filters with AND. Ignore blank text. Match name and venue as case-insensitive substrings with literal percent and underscore characters, and category by case-insensitive equality. The inclusive bounds are ISO timestamps with offsets for `startDate` and `endDate`, and nonnegative amounts for `minPrice` and `maxPrice`.
+
+Example creation request for `POST /api/events`
+
+```json
+{
+  "eventCode": " music-001 ",
+  "name": "Live Music Festival",
+  "venue": "City Convention Centre",
+  "category": "Concert",
+  "dateTime": "2035-01-15T18:00:00+05:30",
+  "ticketPrice": 499.00,
+  "seatsAvailable": 150
+}
+```
+
+Example 201 response
+
+```json
+{
+  "id": 42,
+  "eventCode": "MUSIC-001",
+  "name": "Live Music Festival",
+  "venue": "City Convention Centre",
+  "category": "Concert",
+  "dateTime": "2035-01-15T12:30:00Z",
+  "ticketPrice": 499.00,
+  "seatsAvailable": 150
+}
+```
+
+Use the same metadata for `PUT /api/events/42`, omitting inventory. Send `{"seats": 50}` to `POST /api/events/42/add-seats` to increase the example availability to 200. Prices allow 17 integer digits and two fractional digits. Zero prices and sold-out records are valid. Deletion returns 409 for any confirmed or cancelled booking reference.
+
+For example, `GET /api/events/search?name=music&venue=city&category=concert&maxPrice=500&startDate=2035-01-01T00:00:00Z` returns a JSON array. PostgreSQL evaluates the filters through JPA specifications. Substring searches use literal character positions, so user input cannot introduce LIKE wildcards. Empty searches return an empty array when nothing matches.
 
 ## My AI Usage
 
@@ -207,3 +242,5 @@ For Phase 4 RED, Codex inspected the committed Neon configuration and persistenc
 For Phase 4 Green, Codex reviewed and completed the existing authentication draft, corrected Unicode password counting, added missing-account BCrypt work, hardened token validation and handled concurrent bootstrap inserts. The draft already supplied numeric subjects for valid tokens and the required bootstrap name. The additional tests cover malformed JSON, unsupported roles, supplementary characters and the administrator password byte limit. The focused suite passed 52 cases. Full Maven verification passed 94 cases with zero failures, errors or skips, including the original 42. The original request is in `prompts/phase-4-green-request.txt`. A full conversation export remains outstanding.
 
 For Phase 5 RED, Codex wrote and ran the event API tests using MockMvc, signed JWTs and disposable PostgreSQL. All 94 prior cases and six new authorization cases passed. The remaining 54 event cases failed at missing routes. The supplied brief is preserved in `prompts/phase-5-red-request.txt`. The full session export remains outstanding.
+
+For Phase 5 GREEN, Codex implemented the six event endpoints, validation, database filters and transactional locking. Codex isolated the authentication probes in their test context and ran both suites. All 60 event cases passed. Maven clean verify passed 154 tests including all 94 previous cases, with zero failures, errors or skips. The original request is in `prompts/phase-5-green-request.txt`. The full conversation export remains outstanding.

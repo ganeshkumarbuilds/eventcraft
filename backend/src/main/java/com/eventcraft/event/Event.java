@@ -1,6 +1,7 @@
 package com.eventcraft.event;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -53,13 +54,22 @@ public class Event {
 
     public Event(String eventCode, String name, String venue, String category, Instant dateTime,
                  BigDecimal ticketPrice, Integer seatsAvailable) {
-        this.eventCode = eventCode.strip().toUpperCase(Locale.ROOT);
-        this.name = name;
-        this.venue = venue;
-        this.category = category;
-        this.dateTime = dateTime;
-        this.ticketPrice = ticketPrice;
+        updateMetadata(eventCode, name, venue, category, dateTime, ticketPrice);
         this.seatsAvailable = seatsAvailable;
+    }
+
+    void updateMetadata(String eventCode, String name, String venue, String category,
+                        Instant dateTime, BigDecimal ticketPrice) {
+        this.eventCode = eventCode.strip().toUpperCase(Locale.ROOT);
+        this.name = name.strip();
+        this.venue = venue.strip();
+        this.category = category.strip();
+        this.dateTime = dateTime.truncatedTo(ChronoUnit.MICROS);
+        this.ticketPrice = ticketPrice.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    void addSeats(int quantity) {
+        seatsAvailable = Math.addExact(seatsAvailable, quantity);
     }
 
     public void changeVenue(String venue) {
