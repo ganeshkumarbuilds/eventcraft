@@ -127,7 +127,7 @@ export function Results({ rows, empty, children }) {
   if (rows.loading)
     return (
       <p className="state" role="status">
-        <LoaderCircle className="spin" /> Loading…
+        <LoaderCircle className="spin" /> Loading… The server may be starting up.
       </p>
     )
   if (rows.error)

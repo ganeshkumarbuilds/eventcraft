@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import {
   Music2,
-  MicVocal,
+  PartyPopper,
+  Images,
+  Users,
   Trophy,
   Drama,
   Palette,
@@ -14,12 +16,14 @@ import {
   CalendarCheck,
 } from 'lucide-react'
 export const categories = [
-  ['Music', Music2],
-  ['Comedy', MicVocal],
+  ['Concert', Music2],
+  ['Festival', PartyPopper],
   ['Sports', Trophy],
   ['Theatre', Drama],
-  ['Workshops', Palette],
-  ['Technology', Monitor],
+  ['Workshop', Palette],
+  ['Conference', Monitor],
+  ['Exhibition', Images],
+  ['Networking', Users],
 ]
 export function artwork(category) {
   const i = categories.findIndex(

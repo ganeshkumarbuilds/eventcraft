@@ -115,6 +115,9 @@ export default function Account({ register = false }) {
           </>
         )}
         <ErrorNote message={error} />
+        {busy && (
+          <small role="status">After inactivity, the server may take a minute to start.</small>
+        )}
         <button disabled={busy || signingIn}>
           {signingIn ? 'Signing in…' : busy ? 'Please wait…' : register ? 'Create account' : 'Log in'}{' '}
           <ArrowRight />

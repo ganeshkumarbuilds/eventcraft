@@ -1,5 +1,15 @@
 import axios from 'axios'
 
+function connectionMessage(method, url) {
+  if (method === 'get' || url === '/auth/login')
+    return 'EventCraft is taking longer than expected. Check your connection and try again in a minute.'
+  if (url === '/auth/register')
+    return 'Registration could not be confirmed. Try logging in before registering again.'
+  if (url.endsWith('/book') || url.endsWith('/cancel'))
+    return 'The request could not be confirmed. Check My bookings before trying again.'
+  return 'The change could not be confirmed. Refresh the dashboard before trying again.'
+}
+
 export function api(session, expire) {
   async function send(method, url, data, params, signal) {
     try {
@@ -10,7 +20,7 @@ export function api(session, expire) {
         data,
         params,
         signal,
-        timeout: 15000,
+        timeout: method === 'get' || url.startsWith('/auth/') ? 75000 : 30000,
         headers: session
           ? { Authorization: 'Bearer ' + session.accessToken }
           : {},
@@ -50,8 +60,7 @@ export function api(session, expire) {
         new Error(
           safe
             ? detail
-            : messages[status] ||
-                'Unable to reach EventCraft. Please try again.',
+            : messages[status] || connectionMessage(method, url),
         ),
         { status },
       )
