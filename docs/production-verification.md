@@ -4,6 +4,8 @@ Audit date: 13 December 2026
 
 Application revision: `e60a230`
 
+The offline script evidence was refreshed at revision 76af99e. The live results below refer to the earlier recorded customer journey.
+
 Production frontend: https://eventcraft-mu.vercel.app
 
 Production API: https://eventcraft-backend-n0hq.onrender.com/api
@@ -23,7 +25,7 @@ Production API: https://eventcraft-backend-n0hq.onrender.com/api
 | HYD two-ticket booking | Passed: booking #1, 2 tickets, ₹1,500.00 |
 | Booking history after refresh | Passed |
 | Booking cancellation | Passed: status `CANCELLED` |
-| Exact inventory restoration | Passed: 120 seats restored after two-ticket cancellation |
+| Exact inventory restoration | Passed: availability returned to 120 after two tickets were restored |
 | HYD name search | Passed: 1 matching card |
 | Superseded search requests | Passed: stale requests were aborted |
 | Sold-out event restriction | Passed: DEMO-BAT displayed as disabled Sold out |
@@ -60,14 +62,13 @@ The eleven mandatory endpoints are implemented and covered by the 191-test backe
 
 ## Remaining credential-gated verification
 
-The secure script `scripts/verify_production_remaining.py` has four passing offline tests and prompts for administrator credentials privately.
+The secure script `scripts/verify_production_remaining.py` has [ten passing offline tests](../test-reports/readiness/python.txt) and prompts for administrator credentials privately.
 
 ```powershell
-cd C:\Projects\eventcraft
 python -B scripts\verify_production_remaining.py --production
 ```
 
-The command prompts for the administrator email and password with hidden terminal input. It does not print credentials, accept them as command-line arguments or write them to files. It creates one dedicated temporary event, updates it, adds seats and deletes it only because it is unreferenced. It registers two disposable synthetic customer accounts, verifies ordinary-user mutation denial, cross-account cancellation denial and duplicate cancellation denial, checks individual and combined search filters, and compares the demonstration event-code set before and after verification.
+Run only from the repository root with authorization for production writes. The command prompts for the administrator email and password with hidden terminal input. It does not print credentials, accept them as command-line arguments or write them to files. It creates and edits a temporary event, adds seats and deletes that unreferenced event. A separate event remains in the database with its booking history. The script registers two synthetic customer accounts that also persist, verifies ordinary-user mutation denial, cross-account cancellation denial and duplicate cancellation denial, checks individual and combined search filters, and compares the demonstration event-code set before and after verification.
 
 Not yet executed against production:
 
@@ -87,7 +88,7 @@ The bootstrap-disabled state cannot be proved by the public API or browser sessi
 - Backend: 191 passed, 0 failed, 0 errors, 0 skipped
 - Frontend: 26 passed, 0 failed
 - Offline provisioning: 3 passed
-- Remaining-verification script: 4 passed offline
+- Remaining-verification script: 10 passed offline
 - Docker backend image: passed
 - Frontend production build: passed
 - npm production dependency audit: 0 vulnerabilities

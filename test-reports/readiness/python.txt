@@ -1,0 +1,18 @@
+test_catalogue (test_demo.Demonstrations.test_catalogue) ... ok
+test_non_admin_stops_before_listing (test_demo.Demonstrations.test_non_admin_stops_before_listing) ... ok
+test_repeat_preserves_existing_inventory_and_metadata (test_demo.Demonstrations.test_repeat_preserves_existing_inventory_and_metadata) ... ok
+test_cleanup_does_not_repeat_uncertain_cancellation_or_delete (test_verify_production_remaining.RemainingProductionVerification.test_cleanup_does_not_repeat_uncertain_cancellation_or_delete) ... ok
+test_event_retrieval_uses_collection_endpoint (test_verify_production_remaining.RemainingProductionVerification.test_event_retrieval_uses_collection_endpoint) ... ok
+test_full_verification_matches_backend_routes_and_separates_event_lifecycles (test_verify_production_remaining.RemainingProductionVerification.test_full_verification_matches_backend_routes_and_separates_event_lifecycles) ... ok
+test_money_comparison_uses_decimal_semantics (test_verify_production_remaining.RemainingProductionVerification.test_money_comparison_uses_decimal_semantics) ... ok
+test_production_uses_180_second_timeout (test_verify_production_remaining.RemainingProductionVerification.test_production_uses_180_second_timeout) ... ok
+test_registration_timeout_reconciles_with_login_without_reposting (test_verify_production_remaining.RemainingProductionVerification.test_registration_timeout_reconciles_with_login_without_reposting) ... ok
+test_search_rejects_wrong_minimum_price_row (test_verify_production_remaining.RemainingProductionVerification.test_search_rejects_wrong_minimum_price_row) ... ok
+test_warmup_accepts_protected_events_401_without_writes (test_verify_production_remaining.RemainingProductionVerification.test_warmup_accepts_protected_events_401_without_writes) ... ok
+test_write_timeout_reconciles_without_replaying (test_verify_production_remaining.RemainingProductionVerification.test_write_timeout_reconciles_without_replaying) ... ok
+test_write_timeout_without_reconciliation_reports_uncertain (test_verify_production_remaining.RemainingProductionVerification.test_write_timeout_without_reconciliation_reports_uncertain) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.050s
+
+OK

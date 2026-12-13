@@ -116,7 +116,7 @@ Use dedicated review accounts and events. A referenced event remains in booking 
 
 ## Troubleshooting
 
-- **Cold service or database**. A first request can exceed the client's 15-second timeout. Check Render startup and Neon compute readiness. Retry a read first. Check history or inventory before repeating any write whose result was uncertain.
+- **Cold service or database**. The client allows 75 seconds for reads and authentication, and 30 seconds for other writes. Check Render startup and Neon compute readiness. Retry a read first. Check history or inventory before repeating any write whose result was uncertain.
 - **Database startup fails**. Check the active profile, direct host, database, role, network access, TLS mode and exact `channelBinding=require` spelling. Inspect connection budgets and migration permissions. Never disable TLS or switch production to the development database to resolve an error.
 - **Flyway or schema validation fails**. Pause rollout. Compare the migration history with the repository and investigate the first error. Preserve the database and applied migrations. A code rollback does not undo migrations.
 - **CORS or authentication fails**. Compare the browser's Origin with Render's exact allowed origin. Check the issuer, audience, clock, token expiry and consistent signing key. Sign in again after key rotation.

@@ -19,7 +19,7 @@ A fresh clone of public `origin/main` at `8fcdd344e34e7baf84767f06ad6b82d756abde
 | **Backend** | **191** | **0** | **0** | **0** |
 | [Frontend Vitest](vitest.json) | 20 | 0 | 0 | 0 |
 
-The eight Surefire summaries match the executed XML testcase counts. The original class names retain their TDD checkpoint names. The published summaries exclude system properties and logs. Vitest JSON contains the original test outcomes with two absolute file names replaced by repository-relative names. The React tests mock HTTP. See the [earlier Chrome journey](../README.md#phase-7-verification) for live local integration evidence.
+The eight Surefire summaries match the executed XML testcase counts. The original class names retain their TDD checkpoint names. The published summaries exclude system properties and logs. Vitest JSON contains the original test outcomes with two absolute file names replaced by repository-relative names. The React tests mock HTTP. See the [earlier Chrome journey](../docs/development-history.md#phase-7-verification) for live local integration evidence.
 
 [JaCoCo CSV](jacoco.csv) records 467 of 501 lines (93.2%) and 148 of 206 branches (71.8%) across the backend. The booking package covers 76 of 77 lines (98.7%). Frontend coverage was not collected. The production build succeeded. The [npm audit result](npm-audit.json) lists zero known vulnerabilities at the time of the check. No lint script is defined.
 

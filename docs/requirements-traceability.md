@@ -4,7 +4,7 @@ Audit date 13 December 2026. Application revision `8fcdd34`. The scope comes fro
 
 ## Production readiness follow-up
 
-The [verification matrix](production-verification.md) covers all eleven contracts and distinguishes isolated and live browser results. The [new reports](../test-reports/readiness/) record 191 backend, 26 frontend and 3 provisioning tests. The [live screenshots](../screenshots/production/) cover public pages. The application runs on Vercel and Render. Production administrator and booking checks remain pending.
+The [verification matrix](production-verification.md) covers all eleven contracts and distinguishes isolated and live browser results. The [new reports](../test-reports/readiness/) record 191 backend, 26 frontend and 13 offline Python tests across separate runs. The [live screenshots](../screenshots/production/) cover public and synthetic customer pages. The Vercel and Render customer journey covered booking and cancellation. Live administrator and cross-account checks remain pending.
 
 | Behavior | RED | GREEN |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ All eleven endpoint contracts are implemented. Paths below are relative to `/api
 | Positive whole tickets, seat limit and future event | POST `/events/{id}/book` · BookTicketsRequest, BookingService and Events.jsx | BookingApiRedTest covers invalid input, unchanged inventory, exact start time, selling the final seat, simultaneous requests and rollback. The UI disables started and sold-out events. |
 | Persist booking and personal history | GET `/bookings/me` · BookingRepository and Bookings.jsx | BookingApiRedTest checks user, event, tickets, captured decimal total, timestamp, status, price changes, order and user isolation. |
 | Owner-only cancellation before start | POST `/bookings/{id}/cancel` · BookingService locks the event before loading the booking for update. | BookingApiRedTest checks unauthorized administrators, deadline, duplicate cancellation, seat restoration, overflow, races and rollback. |
-| Responsive React SPA | [Client](../frontend/src) uses HTML5, CSS, Tailwind, React Router, Axios and Lucide. | [Chrome evidence](../README.md#phase-7-verification) covers the customer and administrator journeys, keyboard dialog behavior and three viewport widths. |
+| Responsive React SPA | [Client](../frontend/src) uses HTML5, CSS, Tailwind, React Router, Axios and Lucide. | [Chrome evidence](development-history.md#phase-7-verification) covers the customer and administrator journeys, keyboard dialog behavior and three viewport widths. |
 
 ## Engineering and submission evidence
 
